@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -53,7 +55,7 @@ fun TradeApp() {
     LaunchedEffect(Unit) {
         while (isActive) {
             val updated = markets.map { market ->
-                val result = fetchOrderbook(market.symbol)
+                val result = withContext(Dispatchers.IO) { fetchOrderbook(market.symbol) }
                 if (result != null) market.copy(price = "%,.0f".format(result), change = "قیمت لحظه‌ای") else market
             }
             markets = updated
