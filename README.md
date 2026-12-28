@@ -1,16 +1,20 @@
-# TheTrueTrade
+# Trade Mohammad
 
-Android demo scalping app (Persian UI).
+Android trading research and paper-trading app for Nobitex public market data.
 
-## Current first build
-- Dark Persian dashboard.
-- Public Nobitex order-book midpoint polling for BTCIRT, USDTIRT, ETHIRT and DOGEIRT.
-- No login, API key, withdrawals, or real order placement.
-- Signal generation and demo trades are intentionally disabled until candle history, strategy validation, and risk controls are implemented.
+## First test build
+- Black and gold Persian interface branded Trade Mohammad.
+- Reads public Nobitex market statistics and the complete returned market list.
+- Fetches 1m, 5m and 15m OHLC candles for the selected market using Nobitex UDF history.
+- Rule-based multi-timeframe technical analysis with EMA, RSI and basic candle-pattern checks.
+- Signal-only and automatic paper-trading modes.
+- Simulated demo balance, stop loss and take profit; no exchange orders are submitted.
+- First-launch owner-name prompt, spoken greeting, adjustable speech rate, voice announcements and speech commands where Android speech recognition is available.
 
-## Build APK
-GitHub Actions runs on every push to `main` and can also be started manually from **Actions → Build Android APK → Run workflow**.
+## Important limitations
+This is an early test build. The signal engine is transparent rule-based technical analysis, not a trained machine-learning model. It does not guarantee profitable signals. The demo ledger and learning history are not yet persistent, and broad all-market candle scanning, full backtesting, adaptive model training and a full candlestick/indicator toolkit remain future work.
 
-After a successful run, download the **TheTrueTrade-debug-apk** artifact from the workflow run.
+No account login, API key, withdrawals or real trading are implemented.
 
-This is an experimental demo, not financial advice or a promise of profitable signals.
+## Build
+GitHub Actions builds a debug APK on pushes to main.
