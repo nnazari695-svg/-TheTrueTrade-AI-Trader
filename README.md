@@ -13,7 +13,7 @@ Android market terminal and paper-trading app for Nobitex.
 - Demo entries are rebased to the latest market price, use a configurable risk percentage, and are capped at 1x demo equity exposure.
 - Demo stop/target monitoring checks live ticker data and completed 1m candles. If both stop and target occur in the same candle, the simulator conservatively assumes the stop was hit first; stop gaps are filled at the candle open when worse.
 - Demo balance, open position, history, settings and selected chart candle cache persist locally.
-- Reports show recorded PnL, win rate, average trade and holding duration. Fees and slippage are not yet modeled, so PnL is explicitly pre-cost.
+- Demo settlement supports configurable per-side fee percentage and adverse exit slippage; both settings persist locally and affect new closed trades. The defaults are estimates only and must be replaced with the user's actual fee tier. Reports subtract recorded fees from gross PnL.
 - The on-device learner updates from closed demo trades only. It is experimental, not pretrained, and is not blended into signals until at least 30 closed demo samples.
 - Persian-first interface, voice announcements and owner greeting.
 - No real orders, exchange account login, API keys or withdrawals.
@@ -22,8 +22,8 @@ Android market terminal and paper-trading app for Nobitex.
 - Real-time candles and prices require an internet connection. Cached OHLC is historical data, not a live feed.
 - The chart fallback only changes rendering; it does not generate market data.
 - The scanner checks five markets per cycle and rotates through the eligible market list. It is not an instantaneous all-market scan.
-- Auto-demo scanning and position monitoring run while the app process remains active; Android may pause or stop background work.
-- Demo PnL excludes fees and slippage; actual fee tiers depend on the user's Nobitex account.
+- When auto-demo is enabled or a position is open, a foreground data-sync service displays an ongoing notification to improve process priority. Android 15+ applies a six-hour-per-24-hour limit to data-sync foreground services, and battery policies can still interrupt work; this is not guaranteed unattended trading.
+- Foreground monitoring is best-effort only. Android's foreground-service time limits and device-specific battery restrictions still apply.
 - GitHub Actions runs JUnit regression tests and builds a debug APK. Passing tests/build does not replace real-device and live-API testing.
 
 ## Build
