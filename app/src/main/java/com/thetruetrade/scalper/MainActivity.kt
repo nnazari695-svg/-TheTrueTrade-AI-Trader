@@ -593,8 +593,12 @@ private fun httpGet(address:String):String{
 
 private fun analyze(one:List<Candle>,five:List<Candle>,fifteen:List<Candle>):Signal?{
     // Exclude the currently-forming candle so signals only use closed OHLC bars.
-    val oneClosed=one.dropLast(1);val fiveClosed=five.dropLast(1);val fifteenClosed=fifteen.dropLast(1)
+    val nowSeconds=System.currentTimeMillis()/1000L
+    val oneClosed=closedCandles(one,1L,nowSeconds)
+    val fiveClosed=closedCandles(five,5L,nowSeconds)
+    val fifteenClosed=closedCandles(fifteen,15L,nowSeconds)
     if(oneClosed.size<30||fiveClosed.size<30||fifteenClosed.size<30)return null
+    if(oneClosed.last().time+120L<nowSeconds||fiveClosed.last().time+600L<nowSeconds||fifteenClosed.last().time+1800L<nowSeconds)return null
     // The 15-minute candle is the decision timeframe; 5m confirms direction.
     // 1m is used only as a timing veto, never as the entry/stop price source.
     val primary=fifteenClosed
@@ -634,6 +638,11 @@ private fun analyze(one:List<Candle>,five:List<Candle>,fifteen:List<Candle>):Sig
     return Signal(side,score,entry,stop,target,reason,last.time)
 }
 private fun ema(values:List<Double>,period:Int):Double{val k=2.0/(period+1.0);var x=values.take(period).average();values.drop(period).forEach{x=(it-x)*k+x};return x}
+internal fun closedCandles(candles:List<Candle>,intervalMinutes:Long,nowSeconds:Long):List<Candle>{
+    if(candles.isEmpty())return emptyList()
+    val last=candles.last()
+    return if(last.time+intervalMinutes*60L<=nowSeconds)candles else candles.dropLast(1)
+}
 internal fun rsi(values:List<Double>):Double{
     val d=values.zipWithNext{a,b->b-a}.takeLast(14)
     val gains=d.filter{it>0}.sum()/14.0
