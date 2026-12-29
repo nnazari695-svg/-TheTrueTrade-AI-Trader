@@ -86,6 +86,14 @@ class TradingMathTest {
     }
 
     @Test
+    fun onlyTimeConfirmedCandlesAreUsedForSignals() {
+        val completed = Candle(60L, 10.0, 12.0, 9.0, 11.0, 100.0)
+        val forming = Candle(120L, 11.0, 13.0, 10.0, 12.0, 80.0)
+        assertEquals(listOf(completed), closedCandles(listOf(completed, forming), 1L, 150L))
+        assertEquals(listOf(completed, forming), closedCandles(listOf(completed, forming), 1L, 180L))
+    }
+
+    @Test
     fun invalidConversionPreventsTradeSizing() {
         assertEquals(0.0, calculateDemoQuantity(1000.0, 1.0, 100.0, 90.0, 0.0), 0.0)
     }
