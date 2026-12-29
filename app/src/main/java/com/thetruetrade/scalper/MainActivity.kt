@@ -52,6 +52,7 @@ private val White = Color(0xFFE6E9EF)
 data class Market(val symbol:String,val label:String,val price:Double,val change:Double,val volume:Double)
 data class Candle(val time:Long,val open:Double,val high:Double,val low:Double,val close:Double,val volume:Double)
 data class Signal(val side:String,val score:Int,val entry:Double,val stop:Double,val target:Double,val reason:String)
+data class ScanPick(val symbol:String,val price:Double,val change:Double,val signal:Signal)
 data class DemoPosition(val symbol:String,val side:String,val entry:Double,val stop:Double,val target:Double,val quantity:Double,val features:List<Double> = emptyList())
 data class ClosedTrade(val symbol:String,val side:String,val entry:Double,val exit:Double,val pnl:Double)
 
@@ -70,6 +71,7 @@ private fun TradeMohammadApp(){
     var nameDraft by remember{mutableStateOf("")}
     var askName by remember{mutableStateOf(owner.isBlank())}
     var markets by remember{mutableStateOf(emptyList<Market>())}
+    var scanResults by remember{mutableStateOf(emptyList<ScanPick>())}
     var selected by remember{mutableStateOf("BTCIRT")}
     var timeframe by remember{mutableStateOf("15")}
     var candles by remember{mutableStateOf(emptyList<Candle>())}
@@ -119,6 +121,28 @@ private fun TradeMohammadApp(){
                 connection="متصل • "+result.size+" بازار"
             }else connection="اتصال برقرار نشد؛ تلاش مجدد"
             delay(5000)
+        }
+    }
+    // Controlled market scanner: rank by traded volume, then request OHLC only
+    // for a small candidate set to avoid flooding the public market API.
+    LaunchedEffect(markets){
+        if(markets.isEmpty())return@LaunchedEffect
+        while(isActive){
+            val candidates=markets.filter{!it.symbol.equals("USDTIRT",true)}
+                .sortedByDescending{it.volume}.take(5)
+            val found=withContext(Dispatchers.IO){
+                val out=mutableListOf<ScanPick>()
+                for(m in candidates){
+                    val one=fetchCandles(m.symbol,"1")
+                    val five=fetchCandles(m.symbol,"5")
+                    val fifteen=fetchCandles(m.symbol,"15")
+                    val s=analyze(one,five,fifteen)
+                    if(s!=null&&s.side!="WAIT"&&s.score>=70)out.add(ScanPick(m.symbol,m.price,m.change,s))
+                }
+                out.sortedByDescending{it.signal.score}
+            }
+            scanResults=found
+            delay(90000)
         }
     }
     LaunchedEffect(selected,timeframe){
@@ -201,7 +225,7 @@ private fun TradeMohammadApp(){
                         speak("معامله دمو با دستور شما باز شد.")
                     }
                 })
-                1->MarketsScreen(markets,selected,{selected=it})
+                1->MarketsScreen(markets,selected,{selected=it},scanResults)
                 2->AnalysisScreen(selected,signal,candles,timeframe,{timeframe=it},{speak(it)})
                 3->ReportsScreen(balance,history,position)
                 else->SettingsScreen(owner,risk,{risk=it},autoDemo,{autoDemo=it},voiceOn,{voiceOn=it},speechRate,{speechRate=it},{speak(it)},learner.samples,if(learner.samples>0)learner.wins.toDouble()/learner.samples else 0.0)
@@ -305,9 +329,25 @@ private fun SmallMetric(label:String,value:String,modifier:Modifier=Modifier){
 }
 
 @Composable
-private fun MarketsScreen(markets:List<Market>,selected:String,onSelect:(String)->Unit){
+private fun MarketsScreen(markets:List<Market>,selected:String,onSelect:(String)->Unit,scanResults:List<ScanPick>){
     Column(Modifier.fillMaxSize().padding(horizontal=12.dp)){
         Text("بازارهای نوبیتکس",color=Gold,fontWeight=FontWeight.Bold,fontSize=18.sp,modifier=Modifier.padding(vertical=12.dp))
+        Card(colors=CardDefaults.cardColors(containerColor=Panel),modifier=Modifier.fillMaxWidth().padding(bottom=8.dp)){
+            Column(Modifier.padding(10.dp)){
+                Text("فرصت‌های شناسایی‌شده",color=Gold,fontWeight=FontWeight.Bold,fontSize=13.sp)
+                Text("اسکن محدود ۵ بازار پرحجم • به‌روزرسانی هر ۹۰ ثانیه",color=Muted,fontSize=9.sp)
+                if(scanResults.isEmpty())Text("فعلاً سیگنال واجد شرایطی پیدا نشده است.",color=Muted,fontSize=10.sp,modifier=Modifier.padding(top=6.dp))
+                scanResults.forEach{pick->
+                    Row(Modifier.fillMaxWidth().clickable{onSelect(pick.symbol)}.padding(vertical=7.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                        Column{Text(pick.symbol,color=White,fontWeight=FontWeight.Bold,fontSize=11.sp);Text(String.format(Locale.US,"%+.2f%%",pick.change),color=Muted,fontSize=9.sp)}
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            SignalTag(pick.signal.side)
+                            Text(pick.signal.score.toString()+"/100",color=Gold,fontSize=10.sp)
+                        }
+                    }
+                }
+            }
+        }
         LazyColumn(verticalArrangement=Arrangement.spacedBy(5.dp)){
             items(markets,key={it.symbol}){m->
                 Row(Modifier.fillMaxWidth().background(if(m.symbol==selected)Color(0xFF302817)else Panel, RoundedCornerShape(9.dp)).clickable{onSelect(m.symbol)}.padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
