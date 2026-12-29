@@ -560,7 +560,7 @@ private fun loadHistory(raw:String?):List<ClosedTrade> = try{
     }
 }catch(_:Exception){emptyList()}
 
-private fun fetchMarkets():List<Market>{
+internal fun fetchMarkets():List<Market>{
     return try{
         val response=JSONObject(httpGet("https://apiv2.nobitex.ir/market/stats"))
         if(response.optString("status")!="ok")return emptyList()
@@ -581,7 +581,7 @@ private fun fetchMarkets():List<Market>{
     }catch(_:Exception){emptyList()}
 }
 
-private fun fetchCandles(symbol:String,resolution:String):List<Candle>{
+internal fun fetchCandles(symbol:String,resolution:String):List<Candle>{
     return try{
         val to=System.currentTimeMillis()/1000;val sec=(resolution.toLongOrNull()?:15L)*60L;val from=to-sec*240L
         val url="https://apiv2.nobitex.ir/market/udf/history?symbol="+symbol+"&resolution="+resolution+"&from="+from+"&to="+to
@@ -674,7 +674,7 @@ private fun marketVolumeUsdt(market:Market,markets:List<Market>):Double{
 }
 private fun Long?.orZero():Long=this?:0L
 
-private fun quoteToUsdtRate(symbol:String,markets:List<Market>):Double{
+internal fun quoteToUsdtRate(symbol:String,markets:List<Market>):Double{
     // Nobitex uses RLS (rial) as the API quote currency for IRT markets.
     // The USDTIRT quote is also in rials, so dividing quote PnL by it is unit-consistent.
     if(symbol.endsWith("IRT",ignoreCase=true)){
