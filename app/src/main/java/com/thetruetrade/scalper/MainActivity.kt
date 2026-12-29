@@ -8,6 +8,8 @@ import android.webkit.WebViewClient
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -116,15 +118,24 @@ private fun TradeMohammadApp(){
     LaunchedEffect(Unit){while(isActive){freshnessClock=System.currentTimeMillis();delay(5000)}}
 
     // Keep monitoring prioritized by Android while automation or a demo position is active.
-    LaunchedEffect(autoDemo,position?.symbol,position?.openedAtMillis){
-        val shouldMonitor=autoDemo||position!=null
+    LaunchedEffect(position?.symbol,position?.openedAtMillis){
         val serviceIntent=Intent(context,MarketMonitorService::class.java)
-        if(shouldMonitor){
+        if(position!=null){
             if(android.os.Build.VERSION.SDK_INT>=android.os.Build.VERSION_CODES.O) context.startForegroundService(serviceIntent)
             else context.startService(serviceIntent)
-        }else{
-            context.stopService(serviceIntent)
+        }else context.stopService(serviceIntent)
+    }
+
+    DisposableEffect(context){
+        val observer=LifecycleEventObserver{_,event->
+            if(event==Lifecycle.Event.ON_RESUME){
+                balance=(prefs.getString("demo_balance","1000.0")?.toDoubleOrNull()?:1000.0).let{if(it.isFinite()&&it>=0.0)it else 1000.0}
+                position=loadPosition(prefs.getString("open_position",null))
+                history=loadHistory(prefs.getString("trade_history",null))
+            }
         }
+        context.lifecycle.addObserver(observer)
+        onDispose{context.lifecycle.removeObserver(observer)}
     }
 
     // Persist the demo account and preferences locally so closing the app does not reset them.
@@ -247,46 +258,6 @@ private fun TradeMohammadApp(){
             delay(45000)
         }
     }
-    LaunchedEffect(position?.symbol,position?.openedAtMillis){
-        val open=position?:return@LaunchedEffect
-        var lastCandleCheckMillis=0L
-        while(isActive){
-            if(latestPosition?.openedAtMillis!=open.openedAtMillis)break
-            val marketSnapshot=latestMarkets
-            val live=marketSnapshot.firstOrNull{it.symbol==open.symbol}?.price
-            val liveIsFresh=System.currentTimeMillis()-latestMarketUpdate<=15000L
-            val nowMillis=System.currentTimeMillis()
-            var recent=emptyList<Candle>()
-            if(nowMillis-lastCandleCheckMillis>=15000L){
-                val openedSecond=open.openedAtMillis/1000L
-                val nowSecond=nowMillis/1000L
-                val firstFullMinute=((openedSecond+59L)/60L)*60L
-                recent=withContext(Dispatchers.IO){fetchCandles(open.symbol,"1").filter{it.time>=firstFullMinute&&it.time+60L<=nowSecond}}
-                lastCandleCheckMillis=System.currentTimeMillis()
-            }
-            if(latestPosition?.openedAtMillis!=open.openedAtMillis)break
-            val exitPrice=resolveDemoExitPrice(open,live,liveIsFresh,recent)
-            if(exitPrice!=null){
-                val quoteRate=quoteToUsdtRate(open.symbol,marketSnapshot)
-                if(quoteRate>0.0&&System.currentTimeMillis()-latestMarketUpdate<=30000L){
-                    // Apply adverse slippage to the exit fill, then charge both entry and exit fees.
-                    val settlement=calculateDemoSettlement(open,exitPrice,feePercent.toDouble(),slippagePercent.toDouble(),quoteRate)
-                    val modeledExit=settlement.exitPrice
-                    val grossPnl=settlement.grossPnlUsdt
-                    val feeUsdt=settlement.feeUsdt
-                    val netPnl=(settlement.netPnlUsdt).coerceAtLeast(-balance.coerceAtLeast(0.0))
-                    balance+=netPnl
-                    if(open.features.isNotEmpty())learner.learn(open.features,netPnl>0.0)
-                    val closedAt=System.currentTimeMillis()
-                    history=(listOf(ClosedTrade(open.symbol,open.side,open.entry,modeledExit,grossPnl,closedAt,(closedAt-open.openedAtMillis).coerceAtLeast(0L),feeUsdt))+history).take(500)
-                    position=null
-                    speak(if(netPnl>=0)"معامله دمو با سود خالص بسته شد." else "معامله دمو با زیان خالص بسته شد.")
-                }
-            }
-            delay(5000)
-        }
-    }
-
     MaterialTheme(colorScheme=darkColorScheme(primary=Gold,background=Bg,surface=Panel,onBackground=White,onSurface=White)){
         Column(Modifier.fillMaxSize().background(Bg)){
             Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal=14.dp,vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
