@@ -51,7 +51,7 @@ private val White = Color(0xFFE6E9EF)
 
 data class Market(val symbol:String,val label:String,val price:Double,val change:Double,val volume:Double)
 data class Candle(val time:Long,val open:Double,val high:Double,val low:Double,val close:Double,val volume:Double)
-data class Signal(val side:String,val score:Int,val entry:Double,val stop:Double,val target:Double,val reason:String)
+data class Signal(val side:String,val score:Int,val entry:Double,val stop:Double,val target:Double,val reason:String,val candleTime:Long=0L)
 data class ScanPick(val symbol:String,val price:Double,val change:Double,val signal:Signal,val candleTime:Long,val features:List<Double>)
 data class DemoPosition(val symbol:String,val side:String,val entry:Double,val stop:Double,val target:Double,val quantity:Double,val features:List<Double> = emptyList(),val openedAtMillis:Long = System.currentTimeMillis())
 data class ClosedTrade(val symbol:String,val side:String,val entry:Double,val exit:Double,val pnl:Double,val closedAtMillis:Long = System.currentTimeMillis(),val durationMillis:Long = 0L,val feeUsdt:Double = 0.0)
@@ -157,7 +157,7 @@ private fun TradeMohammadApp(){
                     val fifteen=fetchCandles(m.symbol,"15")
                     val raw=analyze(one,five,fifteen)
                     val s=raw?.let{rebaseSignal(it,m.price)}
-                    if(s!=null&&s.side!="WAIT"&&s.score>=70)out.add(ScanPick(m.symbol,m.price,m.change,s,fifteen.dropLast(1).lastOrNull()?.time?:0L,AdaptiveLearningEngine.extract(one,five,fifteen,s.side)))
+                    if(s!=null&&s.side!="WAIT"&&s.score>=70)out.add(ScanPick(m.symbol,m.price,m.change,s,s.candleTime,AdaptiveLearningEngine.extract(one,five,fifteen,s.side)))
                 }
                 out.sortedByDescending{it.signal.score}
             }
@@ -289,6 +289,11 @@ private fun TradeMohammadApp(){
                         val qty=calculateDemoQuantity(balance,risk.toDouble(),liveSignal.entry,liveSignal.stop,quoteRate)
                         if(qty>0.0){
                             position=DemoPosition(selected,liveSignal.side,liveSignal.entry,liveSignal.stop,liveSignal.target,qty,learningFeatures)
+                            val manualSignalKey=selected+":"+liveSignal.side+":"+liveSignal.candleTime
+                            if(liveSignal.candleTime>0L){
+                                lastAutoSignalKey=manualSignalKey
+                                prefs.edit().putString("last_auto_signal_key",manualSignalKey).apply()
+                            }
                             speak("معامله دمو با دستور شما باز شد.")
                         }else speak("معامله باز نشد؛ داده بازار یا نرخ تبدیل تازه و معتبر نیست.")
                     }else if(position==null&&s!=null&&s.side!="WAIT"){
@@ -636,7 +641,7 @@ private fun analyze(one:List<Candle>,five:List<Candle>,fifteen:List<Candle>):Sig
     val stop=if(side=="SHORT")entry+distance else entry-distance
     val target=if(side=="SHORT")entry-distance*2 else entry+distance*2
     val reason="مبنای ورود: کندل ۱۵ دقیقه • تأیید ۵ دقیقه • فیلتر ۱ دقیقه: "+direction1+" • RSI(15m) "+String.format(Locale.US,"%.1f",r)+" • "+(if(bull)"پوشای صعودی" else if(bear)"پوشای نزولی" else "EMA")
-    return Signal(side,score,entry,stop,target,reason)
+    return Signal(side,score,entry,stop,target,reason,last.time)
 }
 private fun ema(values:List<Double>,period:Int):Double{val k=2.0/(period+1.0);var x=values.take(period).average();values.drop(period).forEach{x=(it-x)*k+x};return x}
 internal fun rsi(values:List<Double>):Double{
