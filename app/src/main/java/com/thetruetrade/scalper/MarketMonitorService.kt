@@ -83,8 +83,9 @@ class MarketMonitorService : Service() {
             try {
                 val raw = prefs.getString("open_position", null)
                 if (raw.isNullOrBlank()) {
-                    stopSelf()
-                    break
+                    // Allow the Activity's preference write to land immediately after service start.
+                    Thread.sleep(500L)
+                    continue
                 }
                 val parsedPosition = parsePosition(raw)
                 if (parsedPosition == null) {
@@ -118,7 +119,8 @@ class MarketMonitorService : Service() {
                 val restFresh = latestMarketFetch > 0L && System.currentTimeMillis() - latestMarketFetch <= 30000L
                 if (wsFresh || restFresh) {
                     val live = if (wsFresh) realtimePrice else latestMarkets.firstOrNull { it.symbol == position.symbol }?.price
-                    val exit = resolveDemoExitPrice(position, live, wsFresh || restFresh, latestCandles)
+                    val completedCandles = latestCandles.filter { it.time + 60L <= System.currentTimeMillis() / 1000L }
+                    val exit = resolveDemoExitPrice(position, live, wsFresh || restFresh, completedCandles)
                     if (exit != null) {
                         val quoteRate = quoteToUsdtRate(position.symbol, latestMarkets)
                         if (quoteRate > 0.0) {
@@ -214,10 +216,10 @@ class MarketMonitorService : Service() {
                     }
                 }
             )
+            realtimeClient = client
             client.connect()
             candleSub.subscribe()
             tickerSub.subscribe()
-            realtimeClient = client
         } catch (_: Exception) {
             closeRealtime()
         }
