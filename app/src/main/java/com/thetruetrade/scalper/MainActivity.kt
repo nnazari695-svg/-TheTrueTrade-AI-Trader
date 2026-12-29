@@ -72,6 +72,8 @@ private fun TradeMohammadApp(){
     var askName by remember{mutableStateOf(owner.isBlank())}
     var markets by remember{mutableStateOf(emptyList<Market>())}
     var scanResults by remember{mutableStateOf(emptyList<ScanPick>())}
+    var scanUpdatedAtMillis by remember{mutableLongStateOf(0L)}
+    var marketUpdatedAtMillis by remember{mutableLongStateOf(0L)}
     var selected by remember{mutableStateOf("BTCIRT")}
     var timeframe by remember{mutableStateOf("15")}
     var candles by remember{mutableStateOf(emptyList<Candle>())}
@@ -121,6 +123,7 @@ private fun TradeMohammadApp(){
             val result=withContext(Dispatchers.IO){fetchMarkets()}
             if(result.isNotEmpty()){
                 markets=result
+                marketUpdatedAtMillis=System.currentTimeMillis()
                 if(result.none{it.symbol==selected})selected=result.first().symbol
                 connection="متصل • "+result.size+" بازار"
             }else connection="اتصال برقرار نشد؛ تلاش مجدد"
@@ -141,12 +144,14 @@ private fun TradeMohammadApp(){
                     val one=fetchCandles(m.symbol,"1")
                     val five=fetchCandles(m.symbol,"5")
                     val fifteen=fetchCandles(m.symbol,"15")
-                    val s=analyze(one,five,fifteen)
+                    val raw=analyze(one,five,fifteen)
+                    val s=raw?.let{rebaseSignal(it,m.price)}
                     if(s!=null&&s.side!="WAIT"&&s.score>=70)out.add(ScanPick(m.symbol,m.price,m.change,s,fifteen.dropLast(1).lastOrNull()?.time?:0L,AdaptiveLearningEngine.extract(one,five,fifteen,s.side)))
                 }
                 out.sortedByDescending{it.signal.score}
             }
             scanResults=found
+            scanUpdatedAtMillis=System.currentTimeMillis()
             // Auto-demo scans all selected candidates, not only the chart's current pair.
             val pick=found.firstOrNull{it.signal.score>=72}
             if(latestAuto&&latestPosition==null&&pick!=null){
@@ -191,13 +196,15 @@ private fun TradeMohammadApp(){
             }
             if(latestSelected==requestedSymbol){
                 val raw=analyze(sets.first,sets.second,sets.third)
-                val features=AdaptiveLearningEngine.extract(sets.first,sets.second,sets.third,raw?.side?:"LONG")
+                val livePrice=latestMarkets.firstOrNull{it.symbol==requestedSymbol}?.price
+                val adjustedRaw=raw?.let{rebaseSignal(it,livePrice?:it.entry)}
+                val features=AdaptiveLearningEngine.extract(sets.first,sets.second,sets.third,adjustedRaw?.side?:"LONG")
                 learningFeatures=features
                 aiProbability=if(features.isNotEmpty())learner.probability(features) else 0.5
-                signal=if(raw==null)null else if(learner.samples>=8) raw.copy(
-                    score=(raw.score*0.65+aiProbability*100.0*0.35).toInt().coerceIn(0,100),
-                    reason=raw.reason+" • احتمال موفقیت مدل یادگیرنده "+String.format(Locale.US,"%.0f%%",aiProbability*100)
-                ) else raw
+                signal=if(adjustedRaw==null)null else if(learner.samples>=8) adjustedRaw.copy(
+                    score=(adjustedRaw.score*0.65+aiProbability*100.0*0.35).toInt().coerceIn(0,100),
+                    reason=adjustedRaw.reason+" • احتمال موفقیت مدل یادگیرنده "+String.format(Locale.US,"%.0f%%",aiProbability*100)
+                ) else adjustedRaw
             }
             delay(45000)
         }
@@ -247,7 +254,7 @@ private fun TradeMohammadApp(){
             Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal=14.dp,vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                 Column{
                     Text("TRADE MOHAMMAD",color=Gold,fontSize=17.sp,fontWeight=FontWeight.Black)
-                    Text(connection,color=if(connection.startsWith("متصل"))Green else Muted,fontSize=10.sp)
+                    Text(if(marketUpdatedAtMillis>0L&&System.currentTimeMillis()-marketUpdatedAtMillis>15000L)"داده بازار قدیمی • تلاش برای اتصال مجدد" else connection,color=if(connection.startsWith("متصل")&&System.currentTimeMillis()-marketUpdatedAtMillis<=15000L)Green else Muted,fontSize=10.sp)
                 }
                 Column(horizontalAlignment=Alignment.End){
                     Text("DEMO MODE",color=Gold,fontSize=10.sp,fontWeight=FontWeight.Bold)
@@ -255,17 +262,21 @@ private fun TradeMohammadApp(){
                 }
             }
             when(tab){
-                0->ChartScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},timeframe,{timeframe=it},candles,signal,position,balance,autoDemo,{autoDemo=it},risk,{
+                0->ChartScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},timeframe,{timeframe=it;candles=emptyList()},candles,signal,position,balance,autoDemo,{autoDemo=it},risk,{
                     val s=signal
                     if(position==null&&s!=null&&s.side!="WAIT"){
+                        val currentPrice=markets.firstOrNull{it.symbol==selected}?.price?:s.entry
+                        val liveSignal=rebaseSignal(s,currentPrice)
                         val quoteRate=quoteToUsdtRate(selected,markets)
-                        val qty=calculateDemoQuantity(balance,risk.toDouble(),s.entry,s.stop,quoteRate)
-                        if(qty>0.0)position=DemoPosition(selected,s.side,s.entry,s.stop,s.target,qty,learningFeatures)
-                        speak("معامله دمو با دستور شما باز شد.")
+                        val qty=calculateDemoQuantity(balance,risk.toDouble(),liveSignal.entry,liveSignal.stop,quoteRate)
+                        if(qty>0.0){
+                            position=DemoPosition(selected,liveSignal.side,liveSignal.entry,liveSignal.stop,liveSignal.target,qty,learningFeatures)
+                            speak("معامله دمو با دستور شما باز شد.")
+                        }else speak("معامله باز نشد؛ نرخ تبدیل یا اندازه موقعیت معتبر نیست.")
                     }
                 })
                 1->MarketsScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},scanResults)
-                2->AnalysisScreen(selected,signal,candles,timeframe,{timeframe=it},{speak(it)})
+                2->AnalysisScreen(selected,signal,candles,timeframe,{timeframe=it;candles=emptyList()},{speak(it)})
                 3->ReportsScreen(balance,history,position)
                 else->SettingsScreen(owner,risk,{risk=it},autoDemo,{autoDemo=it},voiceOn,{voiceOn=it},speechRate,{speechRate=it},{speak(it)},learner.samples,if(learner.samples>0)learner.wins.toDouble()/learner.samples else 0.0)
             }
@@ -381,7 +392,7 @@ private fun MarketsScreen(markets:List<Market>,selected:String,onSelect:(String)
         Card(colors=CardDefaults.cardColors(containerColor=Panel),modifier=Modifier.fillMaxWidth().padding(bottom=8.dp)){
             Column(Modifier.padding(10.dp)){
                 Text("فرصت‌های شناسایی‌شده",color=Gold,fontWeight=FontWeight.Bold,fontSize=13.sp)
-                Text("اسکن محدود ۵ بازار پرحجم • به‌روزرسانی هر ۹۰ ثانیه",color=Muted,fontSize=9.sp)
+                Text("اسکن ۵ بازار پرحجم • "+if(scanUpdatedAtMillis>0L)"آخرین بررسی: "+formatCandleTime(scanUpdatedAtMillis/1000L) else "در انتظار نخستین بررسی",color=Muted,fontSize=9.sp)
                 if(scanResults.isEmpty())Text("فعلاً سیگنال واجد شرایطی پیدا نشده است.",color=Muted,fontSize=10.sp,modifier=Modifier.padding(top=6.dp))
                 scanResults.forEach{pick->
                     Row(Modifier.fillMaxWidth().clickable{onSelect(pick.symbol)}.padding(vertical=7.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
@@ -614,7 +625,15 @@ private fun quoteToUsdtRate(symbol:String,markets:List<Market>):Double{
 private fun formatCandleTime(seconds:Long):String=java.text.SimpleDateFormat("MM/dd HH:mm",Locale.getDefault()).format(java.util.Date(seconds*1000L))
 private fun formatPrice(v:Double):String{
     val decimals=when{v>=1_000_000.0->0;v>=100.0->2;v>=1.0->4;v>=0.01->6;else->8}
-    return String.format(Locale.US,"% ,."+decimals+"f",v).replace(" ","")
+    return String.format(Locale.US,"%,."+decimals+"f",v).replace(" ","")
+}
+private fun rebaseSignal(signal:Signal,currentPrice:Double):Signal{
+    if(!currentPrice.isFinite()||currentPrice<=0.0)return signal
+    val stopDistance=abs(signal.entry-signal.stop)
+    val targetDistance=abs(signal.target-signal.entry)
+    val stop=if(signal.side=="SHORT")currentPrice+stopDistance else currentPrice-stopDistance
+    val target=if(signal.side=="SHORT")currentPrice-targetDistance else currentPrice+targetDistance
+    return signal.copy(entry=currentPrice,stop=stop,target=target)
 }
 private fun calculateDemoQuantity(balanceUsdt:Double,riskPercent:Double,entry:Double,stop:Double,quoteToUsdt:Double):Double{
     if(!balanceUsdt.isFinite()||!riskPercent.isFinite()||!entry.isFinite()||!stop.isFinite()||!quoteToUsdt.isFinite())return 0.0
