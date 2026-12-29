@@ -145,6 +145,7 @@ private fun TradeMohammadApp(){
             @Suppress("DEPRECATION")
             context.registerReceiver(receiver,filter)
         }
+        val lifecycle=(context as ComponentActivity).lifecycle
         val observer=LifecycleEventObserver{_,event->
             if(event==Lifecycle.Event.ON_RESUME){
                 balance=(prefs.getString("demo_balance","1000.0")?.toDoubleOrNull()?:1000.0).let{if(it.isFinite()&&it>=0.0)it else 1000.0}
@@ -152,9 +153,9 @@ private fun TradeMohammadApp(){
                 history=loadHistory(prefs.getString("trade_history",null))
             }
         }
-        context.lifecycle.addObserver(observer)
+        lifecycle.addObserver(observer)
         onDispose{
-            context.lifecycle.removeObserver(observer)
+            lifecycle.removeObserver(observer)
             try{context.unregisterReceiver(receiver)}catch(_:Exception){}
         }
     }
