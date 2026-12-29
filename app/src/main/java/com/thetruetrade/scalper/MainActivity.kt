@@ -528,7 +528,7 @@ private fun SettingsScreen(owner:String,risk:Float,onRisk:(Float)->Unit,auto:Boo
             Text("سرعت صدا: "+String.format(Locale.US,"%.1f",rate),color=Gold);Slider(value=rate,onValueChange=onRate,valueRange=0.7f..1.3f)
             TextButton(onClick={speak("سلام "+owner+" جان. صدای برنامه آماده است.")}){Text("آزمایش صدا",color=Gold)}
         }}
-        Text("فقط معاملات شبیه‌سازی‌شده؛ هیچ سفارش واقعی یا دسترسی حساب صرافی وجود ندارد. هنگام فعال بودن معامله خودکار یا موقعیت باز، سرویس اعلان‌دار برای اولویت‌بخشی به پایش اجرا می‌شود؛ محدودیت‌های باتری و سقف زمانی اندروید همچنان ممکن است وقفه ایجاد کنند.",color=Muted,fontSize=11.sp)
+        Text("فقط معاملات شبیه‌سازی‌شده؛ هیچ سفارش واقعی یا دسترسی حساب صرافی وجود ندارد. وقتی موقعیت دمو باز است، سرویس اعلان‌دار حد ضرر و حد سود را در پس‌زمینه پایش می‌کند؛ اسکن خودکار فرصت‌های جدید هنوز به فعال ماندن صفحه برنامه نیاز دارد.",color=Muted,fontSize=11.sp)
     }
 }
 
