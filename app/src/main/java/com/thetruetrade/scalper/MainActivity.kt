@@ -232,15 +232,21 @@ private fun TradeMohammadApp(){
     }
     LaunchedEffect(position?.symbol,position?.openedAtMillis){
         val open=position?:return@LaunchedEffect
+        var lastCandleCheckMillis=0L
         while(isActive){
             if(latestPosition?.openedAtMillis!=open.openedAtMillis)break
             val marketSnapshot=latestMarkets
             val live=marketSnapshot.firstOrNull{it.symbol==open.symbol}?.price
             val liveIsFresh=System.currentTimeMillis()-latestMarketUpdate<=15000L
-            val openedSecond=open.openedAtMillis/1000L
-            val nowSecond=System.currentTimeMillis()/1000L
-            val firstFullMinute=((openedSecond+59L)/60L)*60L
-            val recent=withContext(Dispatchers.IO){fetchCandles(open.symbol,"1").filter{it.time>=firstFullMinute&&it.time+60L<=nowSecond}}
+            val nowMillis=System.currentTimeMillis()
+            var recent=emptyList<Candle>()
+            if(nowMillis-lastCandleCheckMillis>=15000L){
+                val openedSecond=open.openedAtMillis/1000L
+                val nowSecond=nowMillis/1000L
+                val firstFullMinute=((openedSecond+59L)/60L)*60L
+                recent=withContext(Dispatchers.IO){fetchCandles(open.symbol,"1").filter{it.time>=firstFullMinute&&it.time+60L<=nowSecond}}
+                lastCandleCheckMillis=System.currentTimeMillis()
+            }
             if(latestPosition?.openedAtMillis!=open.openedAtMillis)break
             val exitPrice=resolveDemoExitPrice(open,live,liveIsFresh,recent)
             if(exitPrice!=null){
@@ -256,7 +262,7 @@ private fun TradeMohammadApp(){
                     speak(if(pnl>=0)"معامله دمو با سود بسته شد." else "معامله دمو با ضرر بسته شد.")
                 }
             }
-            delay(10000)
+            delay(5000)
         }
     }
 
