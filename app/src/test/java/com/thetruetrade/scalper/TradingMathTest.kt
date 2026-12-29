@@ -94,6 +94,24 @@ class TradingMathTest {
     }
 
     @Test
+    fun longSettlementAppliesAdverseSlippageAndRoundTripFees() {
+        val position = DemoPosition("BTCUSDT", "LONG", 100.0, 90.0, 120.0, 2.0)
+        val result = calculateDemoSettlement(position, 110.0, 0.1, 0.5, 1.0)
+        assertEquals(109.45, result.exitPrice, 0.000001)
+        assertEquals(18.9, result.grossPnlUsdt, 0.000001)
+        assertEquals(0.419, result.feeUsdt, 0.000001)
+        assertEquals(18.481, result.netPnlUsdt, 0.000001)
+    }
+
+    @Test
+    fun shortSettlementMovesExitAgainstTrader() {
+        val position = DemoPosition("BTCUSDT", "SHORT", 100.0, 110.0, 80.0, 1.0)
+        val result = calculateDemoSettlement(position, 90.0, 0.0, 1.0, 1.0)
+        assertEquals(90.9, result.exitPrice, 0.000001)
+        assertEquals(9.1, result.netPnlUsdt, 0.000001)
+    }
+
+    @Test
     fun invalidConversionPreventsTradeSizing() {
         assertEquals(0.0, calculateDemoQuantity(1000.0, 1.0, 100.0, 90.0, 0.0), 0.0)
     }
