@@ -132,7 +132,7 @@ private fun TradeMohammadApp(){
             val currentMarkets=latestMarkets
             if(currentMarkets.isEmpty()){delay(5000);continue}
             val candidates=currentMarkets.filter{!it.symbol.equals("USDTIRT",true)}
-                .sortedByDescending{it.volume}.take(5)
+                .sortedByDescending{marketVolumeUsdt(it,currentMarkets)}.take(5)
             val found=withContext(Dispatchers.IO){
                 val out=mutableListOf<ScanPick>()
                 for(m in candidates){
@@ -300,7 +300,14 @@ private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->
             }
             Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                 Row{listOf("1","5","15").forEach{tf->TextButton(onClick={onTimeframe(tf)},contentPadding=PaddingValues(horizontal=10.dp,vertical=1.dp)){Text(tf+"m",color=if(timeframe==tf)Gold else Muted,fontWeight=if(timeframe==tf)FontWeight.Bold else FontWeight.Normal)}}}
-                Text("OHLC • "+candles.size+" bars",color=Muted,fontSize=10.sp)
+                Column(horizontalAlignment=Alignment.End){
+                    Text("OHLC واقعی نوبیتکس • "+candles.size+" کندل",color=Muted,fontSize=10.sp)
+                    val last=candles.lastOrNull()
+                    if(last!=null){
+                        val age=(System.currentTimeMillis()/1000L-last.time-timeframe.toLongOrNull()?.times(60L).orZero()).coerceAtLeast(0L)
+                        Text(formatCandleTime(last.time)+(if(age>timeframe.toLongOrNull()?.times(120L).orZero())" • داده با تأخیر" else " • تازه"),color=if(age>timeframe.toLongOrNull()?.times(120L).orZero())Red else Green,fontSize=9.sp)
+                    }else Text("در انتظار داده واقعی…",color=Red,fontSize=9.sp)
+                }
             }
             TradingChart(candles,Modifier.fillMaxWidth().height(360.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=7.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
@@ -413,7 +420,8 @@ private fun ReportsScreen(balance:Double,history:List<ClosedTrade>,position:Demo
         Text("گزارش معاملات دمو",color=Gold,fontSize=18.sp,fontWeight=FontWeight.Bold)
         SmallMetric("موجودی",String.format(Locale.US,"%.2f USDT",balance),Modifier.fillMaxWidth().padding(top=10.dp))
         SmallMetric("معاملات بسته‌شده",history.size.toString(),Modifier.fillMaxWidth().padding(top=8.dp))
-        SmallMetric("سود و زیان خالص",String.format(Locale.US,"%+.2f USDT",history.sumOf{it.pnl-it.feeUsdt}),Modifier.fillMaxWidth().padding(top=8.dp))
+        SmallMetric("سود و زیان ثبت‌شده",String.format(Locale.US,"%+.2f USDT",history.sumOf{it.pnl-it.feeUsdt}),Modifier.fillMaxWidth().padding(top=8.dp))
+        Text("کارمزد و لغزش قیمت هنوز در شبیه‌سازی لحاظ نشده‌اند؛ این ارقام سود و زیان تخمینی قبل از هزینه‌ها هستند.",color=Muted,fontSize=10.sp,modifier=Modifier.padding(top=5.dp))
         SmallMetric("نرخ برد",if(history.isEmpty())"—" else String.format(Locale.US,"%.1f%%",history.count{it.pnl>0}.toDouble()/history.size*100),Modifier.fillMaxWidth().padding(top=8.dp))
         SmallMetric("میانگین هر معامله",if(history.isEmpty())"—" else String.format(Locale.US,"%+.2f USDT",history.sumOf{it.pnl-it.feeUsdt}/history.size),Modifier.fillMaxWidth().padding(top=8.dp))
         if(position!=null)Text("موقعیت باز: "+position.symbol+" / "+position.side+" • "+formatPrice(position.entry),color=Gold,modifier=Modifier.padding(top=12.dp))
@@ -507,8 +515,11 @@ private fun fetchCandles(symbol:String,resolution:String):List<Candle>{
         val j=JSONObject(httpGet(url));if(j.optString("s")!="ok")return emptyList()
         val t=j.optJSONArray("t")?:return emptyList();val o=j.optJSONArray("o")?:return emptyList();val h=j.optJSONArray("h")?:return emptyList();val l=j.optJSONArray("l")?:return emptyList();val c=j.optJSONArray("c")?:return emptyList();val v=j.optJSONArray("v")
         val n=min(t.length(),min(o.length(),min(h.length(),min(l.length(),c.length()))));val out=ArrayList<Candle>(n)
-        for(i in 0 until n)out.add(Candle(t.optLong(i),o.optDouble(i),h.optDouble(i),l.optDouble(i),c.optDouble(i),v?.optDouble(i)?:0.0))
-        out
+        for(i in 0 until n){
+            val candle=Candle(t.optLong(i),o.optDouble(i),h.optDouble(i),l.optDouble(i),c.optDouble(i),v?.optDouble(i)?:0.0)
+            if(candle.time>0L&&candle.open>0.0&&candle.high>0.0&&candle.low>0.0&&candle.close>0.0&&candle.high>=max(candle.open,candle.close)&&candle.low<=min(candle.open,candle.close))out.add(candle)
+        }
+        out.distinctBy{it.time}.sortedBy{it.time}
     }catch(_:Exception){emptyList()}
 }
 
@@ -532,7 +543,7 @@ private fun analyze(one:List<Candle>,five:List<Candle>,fifteen:List<Candle>):Sig
     val direction5=when{closes5.last()>emaFast5&&emaFast5>emaSlow5->1;closes5.last()<emaFast5&&emaFast5<emaSlow5->-1;else->0}
     val direction1=when{one.last().close>oneFast&&oneFast>oneSlow->1;one.last().close<oneFast&&oneFast<oneSlow->-1;else->0}
     val r=rsi(closes15)
-    val last=primary.last();val prev=primary[primary.lastIndex-1]
+    val last=primary[primary.lastIndex-1];val prev=primary[primary.lastIndex-2]
     val bull=last.close>last.open&&prev.close<prev.open&&last.close>=prev.open&&last.open<=prev.close
     val bear=last.close<last.open&&prev.close>prev.open&&last.close<=prev.open&&last.open>=prev.close
     val side=when{
@@ -560,9 +571,19 @@ private fun analyze(one:List<Candle>,five:List<Candle>,fifteen:List<Candle>):Sig
 }
 private fun ema(values:List<Double>,period:Int):Double{val k=2.0/(period+1.0);var x=values.take(period).average();values.drop(period).forEach{x=(it-x)*k+x};return x}
 private fun rsi(values:List<Double>):Double{val d=values.zipWithNext{a,b->b-a}.takeLast(14);val gains=d.filter{it>0}.sum()/14.0;val losses=-d.filter{it<0}.sum()/14.0;if(losses==0.0)return 100.0;val rs=gains/losses;return 100.0-100.0/(1.0+rs)}
+private fun marketVolumeUsdt(market:Market,markets:List<Market>):Double{
+    if(market.symbol.endsWith("USDT",true))return market.volume.coerceAtLeast(0.0)
+    if(market.symbol.endsWith("IRT",true)){
+        val usdtIrt=markets.firstOrNull{it.symbol.equals("USDTIRT",true)}?.price?:return 0.0
+        return if(usdtIrt>0.0)market.volume/usdtIrt else 0.0
+    }
+    return 0.0
+}
+private fun Long?.orZero():Long=this?:0L
+
 private fun quoteToUsdtRate(symbol:String,markets:List<Market>):Double{
-    // Nobitex IRT markets are quoted in tomans/rials depending on the API's
-    // market convention. Convert the demo USDT risk budget using USDTIRT.
+    // Nobitex uses RLS (rial) as the API quote currency for IRT markets.
+    // The USDTIRT quote is also in rials, so dividing quote PnL by it is unit-consistent.
     if(symbol.endsWith("IRT",ignoreCase=true)){
         return markets.firstOrNull{it.symbol.equals("USDTIRT",true)}?.price?.takeIf{it>0.0}?:0.0
     }
