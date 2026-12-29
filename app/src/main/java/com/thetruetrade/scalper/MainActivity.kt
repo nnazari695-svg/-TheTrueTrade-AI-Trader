@@ -192,17 +192,24 @@ private fun TradeMohammadApp(){
         val live=markets.firstOrNull{it.symbol==open.symbol}?.price?:return@LaunchedEffect
         // Check recent 1m candle extremes as well as the sampled ticker so a brief
         // stop/target touch between five-second ticker refreshes is less likely missed.
-        val recent=withContext(Dispatchers.IO){fetchCandles(open.symbol,"1").takeLast(3)}
-        val stopTouched=recent.any{if(open.side=="LONG")it.low<=open.stop else it.high>=open.stop}
-        val targetTouched=recent.any{if(open.side=="LONG")it.high>=open.target else it.low<=open.target}
+        val openedSecond=open.openedAtMillis/1000L
+        val recent=withContext(Dispatchers.IO){fetchCandles(open.symbol,"1").filter{it.time+60L>=openedSecond}.takeLast(3)}
         val stopNow=if(open.side=="LONG")live<=open.stop else live>=open.stop
         val targetNow=if(open.side=="LONG")live>=open.target else live<=open.target
-        // Conservative candle ambiguity: if both levels occur in the same recent
-        // candle and their order is unknown, prefer the stop fill.
+        // Use the earliest post-entry candle that touched either level. If both
+        // were touched within that same candle, resolve conservatively at the stop.
+        val firstTouched=recent.firstOrNull{c->
+            if(open.side=="LONG")c.low<=open.stop||c.high>=open.target
+            else c.high>=open.stop||c.low<=open.target
+        }
+        val candleExit=firstTouched?.let{c->
+            val stop=if(open.side=="LONG")c.low<=open.stop else c.high>=open.stop
+            if(stop)open.stop else open.target
+        }
         val exitPrice=when{
-            stopNow||stopTouched->open.stop
-            targetNow||targetTouched->open.target
-            else->null
+            stopNow->open.stop
+            targetNow->open.target
+            else->candleExit
         }
         if(exitPrice!=null){
             val pnlQuote=if(open.side=="LONG")(exitPrice-open.entry)*open.quantity else(open.entry-exitPrice)*open.quantity
