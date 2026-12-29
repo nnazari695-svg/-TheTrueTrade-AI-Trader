@@ -127,6 +127,7 @@ class MarketMonitorService : Service() {
                                 .putString("trade_history", history.toString())
                                 .remove("open_position")
                                 .apply()
+                            learner.recordOutcome(position.modelPrediction, net > 0.0)
                             if (position.features.isNotEmpty()) learner.learn(position.features, net > 0.0)
                             sendBroadcast(Intent(ACTION_POSITION_CLOSED).setPackage(packageName))
                             stopSelf()
@@ -154,7 +155,8 @@ class MarketMonitorService : Service() {
             j.getString("symbol"), j.getString("side"), j.getDouble("entry"),
             j.getDouble("stop"), j.getDouble("target"), j.getDouble("quantity"),
             (0 until a.length()).map { a.getDouble(it) },
-            j.optLong("openedAtMillis", System.currentTimeMillis())
+            j.optLong("openedAtMillis", System.currentTimeMillis()),
+            j.optDouble("modelPrediction", 0.5)
         )
         p.takeIf {
             it.symbol.isNotBlank() && (it.side == "LONG" || it.side == "SHORT") &&
