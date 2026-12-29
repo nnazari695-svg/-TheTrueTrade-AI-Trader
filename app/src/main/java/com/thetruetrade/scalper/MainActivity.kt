@@ -470,7 +470,7 @@ private fun SettingsScreen(owner:String,risk:Float,onRisk:(Float)->Unit,auto:Boo
         Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
             Text("هوش مصنوعی یادگیرنده روی دستگاه",color=Gold,fontWeight=FontWeight.Bold)
             Text("نمونه‌های آموزشی: "+learningSamples+" • نرخ برد ثبت‌شده: "+String.format(Locale.US,"%.1f%%",learningWinRate*100),color=White,fontSize=12.sp)
-            Text(if(learningSamples<8)"مدل پس از ثبت حداقل ۳۰ معامله دمو، به‌صورت آزمایشی در امتیازدهی اثر می‌گذارد." else "مدل از نتیجه معاملات دمو برای به‌روزرسانی وزن‌های خود استفاده می‌کند.",color=Muted,fontSize=10.sp)
+            Text(if(learningSamples<30)"مدل پس از ثبت حداقل ۳۰ معامله دمو، به‌صورت آزمایشی در امتیازدهی اثر می‌گذارد." else "مدل از نتیجه معاملات دمو برای به‌روزرسانی وزن‌های خود استفاده می‌کند.",color=Muted,fontSize=10.sp)
         }}
         Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
             Text("ریسک هر معامله: "+String.format(Locale.US,"%.1f%%",risk),color=Gold);Slider(value=risk,onValueChange=onRisk,valueRange=0.25f..3f)
@@ -500,7 +500,7 @@ private fun loadCandles(raw:String?):List<Candle> = try{
     if(raw.isNullOrBlank())emptyList() else JSONArray(raw).let{a->
         (0 until a.length()).mapNotNull{i->try{a.getJSONObject(i).let{j->
             Candle(j.getLong("time"),j.getDouble("open"),j.getDouble("high"),j.getDouble("low"),j.getDouble("close"),j.optDouble("volume",0.0))
-        }.takeIf{c->c.time>0L&&c.open.isFinite()&&c.high.isFinite()&&c.low.isFinite()&&c.close.isFinite()&&c.volume.isFinite()&&c.open>0.0&&c.high>=max(c.open,c.close)&&c.low<=min(c.open,c.close)}}catch(_:Exception){null}}
+        }.takeIf{c->c.time>0L&&c.open.isFinite()&&c.high.isFinite()&&c.low.isFinite()&&c.close.isFinite()&&c.volume.isFinite()&&c.volume>=0.0&&c.open>0.0&&c.high>0.0&&c.low>0.0&&c.high>=max(c.open,c.close)&&c.low<=min(c.open,c.close)}}catch(_:Exception){null}}
     }.distinctBy{it.time}.sortedBy{it.time}.takeLast(240)
 }catch(_:Exception){emptyList()}
 
