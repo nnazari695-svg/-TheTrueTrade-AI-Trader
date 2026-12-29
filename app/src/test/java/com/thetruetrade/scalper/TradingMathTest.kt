@@ -112,6 +112,15 @@ class TradingMathTest {
     }
 
     @Test
+    fun learnerRequiresEnoughTrainingAndRecentValidationAccuracy() {
+        assertEquals(false, learnerMayInfluence(100, 19, 0.90))
+        assertEquals(false, learnerMayInfluence(29, 50, 0.90))
+        assertEquals(false, learnerMayInfluence(50, 30, 0.54))
+        assertEquals(true, learnerMayInfluence(30, 20, 0.55))
+        assertEquals(false, learnerMayInfluence(50, 30, Double.NaN))
+    }
+
+    @Test
     fun invalidConversionPreventsTradeSizing() {
         assertEquals(0.0, calculateDemoQuantity(1000.0, 1.0, 100.0, 90.0, 0.0), 0.0)
     }
