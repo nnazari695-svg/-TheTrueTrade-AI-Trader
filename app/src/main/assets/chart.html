@@ -1,0 +1,36 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+html,body,#chart{margin:0;width:100%;height:100%;background:#0b0e11;overflow:hidden}body{font-family:Arial,sans-serif}
+#chart{position:absolute;inset:0}#status{position:absolute;top:8px;left:10px;z-index:5;color:#8b98a8;font-size:10px;background:#0b0e11cc;padding:4px 6px;border-radius:4px}
+#watermark{position:absolute;bottom:5px;left:9px;z-index:5;color:#596575;font-size:9px}
+</style><script src="https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"></script></head>
+<body><div id="chart"></div><div id="status">NOBITEX • OHLC</div><div id="watermark">Charts by TradingView</div>
+<script>
+const host=document.getElementById('chart');
+const chart=LightweightCharts.createChart(host,{
+ layout:{background:{type:'solid',color:'#0b0e11'},textColor:'#9aa4b2',fontFamily:'Arial',fontSize:11},
+ grid:{vertLines:{color:'#17202a'},horzLines:{color:'#17202a'}},
+ crosshair:{mode:LightweightCharts.CrosshairMode.Normal,vertLine:{color:'#536273',width:1,style:2},horzLine:{color:'#536273',width:1,style:2}},
+ rightPriceScale:{borderColor:'#27313d',scaleMargins:{top:0.08,bottom:0.22}},
+ timeScale:{borderColor:'#27313d',timeVisible:true,secondsVisible:false,rightOffset:3,barSpacing:7},
+ handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
+ handleScale:{axisPressedMouseMove:true,mouseWheel:true,pinch:true}
+});
+const candles=chart.addSeries(LightweightCharts.CandlestickSeries,{upColor:'#0ecb81',downColor:'#f6465d',borderUpColor:'#0ecb81',borderDownColor:'#f6465d',wickUpColor:'#0ecb81',wickDownColor:'#f6465d'});
+const volume=chart.addSeries(LightweightCharts.HistogramSeries,{priceFormat:{type:'volume'},priceScaleId:'volume'});
+volume.priceScale().applyOptions({scaleMargins:{top:0.82,bottom:0},visible:false});
+const ema9=chart.addSeries(LightweightCharts.LineSeries,{color:'#f0b90b',lineWidth:1,priceLineVisible:false,lastValueVisible:false});
+const ema21=chart.addSeries(LightweightCharts.LineSeries,{color:'#4c9aff',lineWidth:1,priceLineVisible:false,lastValueVisible:false});
+function average(values,period){let out=[],k=2/(period+1),v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=0;i<values.length;i++){if(i>=period)v=(values[i]-v)*k+v;if(i>=period-1)out.push({time:window._times[i],value:v});}return out;}
+window.setCandles=function(rows){
+ if(!rows||!rows.length){document.getElementById('status').textContent='No candle data';return;}
+ const sorted=rows.slice().sort((a,b)=>a.time-b.time),unique=[],seen=new Set();
+ sorted.forEach(x=>{if(!seen.has(x.time)){seen.add(x.time);unique.push({time:x.time,open:x.open,high:x.high,low:x.low,close:x.close});}});
+ window._times=unique.map(x=>x.time);candles.setData(unique);
+ volume.setData(sorted.map(x=>({time:x.time,value:x.volume||0,color:x.close>=x.open?'#0ecb8155':'#f6465d55'})));
+ const closes=unique.map(x=>x.close);if(closes.length>=21){ema9.setData(average(closes,9));ema21.setData(average(closes,21));}
+ document.getElementById('status').textContent='NOBITEX OHLC • '+unique.length+' CANDLES';
+};
+new ResizeObserver(entries=>{const r=entries[0].contentRect;chart.applyOptions({width:r.width,height:r.height});}).observe(host);
+</script></body></html>

@@ -1,37 +1,37 @@
 package com.thetruetrade.scalper
 
-import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
-import android.speech.RecognizerIntent
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -40,290 +40,202 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-private val Bg = Color(0xFF090A0D)
-private val Panel = Color(0xFF17191F)
-private val Gold = Color(0xFFE2B95E)
-private val Muted = Color(0xFF9A9DA7)
-private val Green = Color(0xFF36C98F)
-private val Red = Color(0xFFEF6475)
+private val Bg = Color(0xFF0B0E11)
+private val Panel = Color(0xFF131820)
+private val Panel2 = Color(0xFF1B222D)
+private val Gold = Color(0xFFF0B90B)
+private val Muted = Color(0xFF8994A3)
+private val Green = Color(0xFF0ECB81)
+private val Red = Color(0xFFF6465D)
+private val White = Color(0xFFE6E9EF)
 
-data class Market(val symbol: String, val label: String, val price: Double, val change: Double, val volume: Double)
-data class Candle(val time: Long, val open: Double, val high: Double, val low: Double, val close: Double, val volume: Double)
-data class Signal(val side: String, val score: Int, val entry: Double, val stop: Double, val target: Double, val reason: String)
-data class DemoPosition(val symbol: String, val side: String, val entry: Double, val stop: Double, val target: Double, val amount: Double)
+data class Market(val symbol:String,val label:String,val price:Double,val change:Double,val volume:Double)
+data class Candle(val time:Long,val open:Double,val high:Double,val low:Double,val close:Double,val volume:Double)
+data class Signal(val side:String,val score:Int,val entry:Double,val stop:Double,val target:Double,val reason:String)
+data class DemoPosition(val symbol:String,val side:String,val entry:Double,val stop:Double,val target:Double,val quantity:Double)
+data class ClosedTrade(val symbol:String,val side:String,val entry:Double,val exit:Double,val pnl:Double)
 
-class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent { TradeMohammadApp() }
-    }
+class MainActivity:ComponentActivity(){
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{TradeMohammadApp()}}
 }
 
 @Composable
-fun TradeMohammadApp() {
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("trade_mohammad", Context.MODE_PRIVATE) }
-    var owner by remember { mutableStateOf(prefs.getString("owner", "") ?: "") }
-    var nameInput by remember { mutableStateOf("") }
-    var askName by remember { mutableStateOf(owner.isBlank()) }
-    var markets by remember { mutableStateOf(emptyList<Market>()) }
-    var selected by remember { mutableStateOf("BTCIRT") }
-    var candles by remember { mutableStateOf(emptyList<Candle>()) }
-    var signal by remember { mutableStateOf<Signal?>(null) }
-    var connection by remember { mutableStateOf("در حال اتصال به نوبیتکس…") }
-    var tab by remember { mutableIntStateOf(0) }
-    var timeframe by remember { mutableStateOf("15") }
-    var autoDemo by remember { mutableStateOf(false) }
-    var position by remember { mutableStateOf<DemoPosition?>(null) }
-    var balance by remember { mutableDoubleStateOf(1000.0) }
-    var totalTrades by remember { mutableIntStateOf(0) }
-    var wins by remember { mutableIntStateOf(0) }
-    var riskPercent by remember { mutableFloatStateOf(1f) }
-    var voiceEnabled by remember { mutableStateOf(true) }
-    var speechRate by remember { mutableFloatStateOf(1f) }
-    val ttsState = remember { mutableStateOf<TextToSpeech?>(null) }
+private fun TradeMohammadApp(){
+    val context= LocalContext.current
+    val prefs= remember{context.getSharedPreferences("trade_mohammad_v2",Context.MODE_PRIVATE)}
+    var owner by remember{mutableStateOf(prefs.getString("owner","")?:"")}
+    var nameDraft by remember{mutableStateOf("")}
+    var askName by remember{mutableStateOf(owner.isBlank())}
+    var markets by remember{mutableStateOf(emptyList<Market>())}
+    var selected by remember{mutableStateOf("BTCIRT")}
+    var timeframe by remember{mutableStateOf("15")}
+    var candles by remember{mutableStateOf(emptyList<Candle>())}
+    var signal by remember{mutableStateOf<Signal?>(null)}
+    var connection by remember{mutableStateOf("اتصال به بازار…")}
+    var tab by remember{mutableIntStateOf(0)}
+    var autoDemo by remember{mutableStateOf(false)}
+    var risk by remember{mutableFloatStateOf(1f)}
+    var balance by remember{mutableDoubleStateOf(1000.0)}
+    var position by remember{mutableStateOf<DemoPosition?>(null)}
+    var history by remember{mutableStateOf(emptyList<ClosedTrade>())}
+    var voiceOn by remember{mutableStateOf(true)}
+    var speechRate by remember{mutableFloatStateOf(1f)}
+    val tts=remember{mutableStateOf<TextToSpeech?>(null)}
+    val latestPosition by rememberUpdatedState(position)
+    val latestAuto by rememberUpdatedState(autoDemo)
+    val latestRisk by rememberUpdatedState(risk)
 
-    DisposableEffect(context) {
-        val engine = TextToSpeech(context) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                ttsState.value?.language = Locale("fa", "IR")
-                ttsState.value?.setSpeechRate(speechRate)
+    DisposableEffect(context){
+        val engine=TextToSpeech(context){status->if(status==TextToSpeech.SUCCESS){try{tts.value?.language=Locale("fa","IR")}catch(_:Exception){}}}
+        tts.value=engine
+        onDispose{engine.stop();engine.shutdown();tts.value=null}
+    }
+    fun speak(message:String){
+        if(voiceOn){tts.value?.setSpeechRate(speechRate);tts.value?.speak(message,TextToSpeech.QUEUE_FLUSH,null,"trade_notice")}
+    }
+    LaunchedEffect(owner){if(owner.isNotBlank()){delay(500);speak("سلام "+owner+" جان. به ترید محمد خوش آمدی.")}}
+
+    LaunchedEffect(Unit){
+        while(isActive){
+            val result=withContext(Dispatchers.IO){fetchMarkets()}
+            if(result.isNotEmpty()){
+                markets=result
+                if(result.none{it.symbol==selected})selected=result.first().symbol
+                connection="متصل • "+result.size+" بازار"
+            }else connection="اتصال برقرار نشد؛ تلاش مجدد"
+            delay(5000)
+        }
+    }
+    LaunchedEffect(selected,timeframe){
+        while(isActive){
+            val data=withContext(Dispatchers.IO){fetchCandles(selected,timeframe)}
+            if(data.isNotEmpty())candles=data
+            delay(15000)
+        }
+    }
+    LaunchedEffect(selected){
+        while(isActive){
+            val sets=withContext(Dispatchers.IO){
+                val a=async{fetchCandles(selected,"1")}
+                val b=async{fetchCandles(selected,"5")}
+                val c=async{fetchCandles(selected,"15")}
+                Triple(a.await(),b.await(),c.await())
             }
-        }
-        ttsState.value = engine
-        onDispose { engine.stop(); engine.shutdown(); ttsState.value = null }
-    }
-
-    fun speak(message: String) {
-        if (voiceEnabled) {
-            ttsState.value?.setSpeechRate(speechRate)
-            ttsState.value?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "trade_notice")
-        }
-    }
-
-    val speechResult = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val phrase = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.lowercase(Locale.ROOT) ?: ""
-        when {
-            phrase.contains("توقف") || phrase.contains("stop") -> { autoDemo = false; speak("حالت معامله خودکار متوقف شد.") }
-            phrase.contains("خودکار") || phrase.contains("auto") -> { autoDemo = true; speak("معامله آزمایشی خودکار فعال شد.") }
-            phrase.contains("سیگنال") || phrase.contains("signal") -> { autoDemo = false; tab = 2; speak("حالت فقط سیگنال فعال شد.") }
-            phrase.contains("بازار") || phrase.contains("market") -> { tab = 1; speak("فهرست بازارها را باز کردم.") }
-            phrase.contains("گزارش") || phrase.contains("report") -> { tab = 3; speak("گزارش معاملات را باز کردم.") }
-            else -> speak("فرمان را متوجه نشدم. بگو حالت خودکار، فقط سیگنال، توقف یا گزارش.")
-        }
-    }
-    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
-                putExtra(RecognizerIntent.EXTRA_PROMPT, "فرمانت را بگو")
-            }
-            speechResult.launch(intent)
-        } else speak("برای فرمان صوتی باید اجازه میکروفون را فعال کنی.")
-    }
-
-    LaunchedEffect(owner) {
-        if (owner.isNotBlank()) {
-            delay(700)
-            speak("سلام " + owner + " جان! خوش اومدی. آماده‌ای بازار رو با هم بررسی کنیم؟")
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        while (isActive) {
-            val result = withContext(Dispatchers.IO) { fetchMarkets() }
-            if (result.isNotEmpty()) {
-                markets = result
-                if (result.none { it.symbol == selected }) selected = result.first().symbol
-                connection = "اتصال برقرار است؛ " + result.size + " بازار دریافت شد"
-            } else connection = "دریافت بازار ناموفق بود؛ تلاش مجدد"
-            delay(30_000)
-        }
-    }
-
-    LaunchedEffect(selected) {
-        while (isActive) {
-            val data = withContext(Dispatchers.IO) {
-                val one = async { fetchCandles(selected, "1") }
-                val five = async { fetchCandles(selected, "5") }
-                val fifteen = async { fetchCandles(selected, "15") }
-                Triple(one.await(), five.await(), fifteen.await())
-            }
-            candles = when (timeframe) { "1" -> data.first; "5" -> data.second; else -> data.third }
-            signal = analyze(data.first, data.second, data.third)
-            val live = markets.firstOrNull { it.symbol == selected }?.price ?: candles.lastOrNull()?.close ?: 0.0
-            val current = position
-            if (current != null && live > 0) {
-                val hitStop = if (current.side == "LONG") live <= current.stop else live >= current.stop
-                val hitTarget = if (current.side == "LONG") live >= current.target else live <= current.target
-                if (hitStop || hitTarget) {
-                    val pnl = if (current.side == "LONG") (live - current.entry) / current.entry else (current.entry - live) / current.entry
-                    balance += current.amount * pnl
-                    totalTrades += 1
-                    if (pnl > 0) wins += 1
-                    position = null
-                    speak(if (hitTarget) "معامله دمو به حد سود رسید و بسته شد." else "حد ضرر فعال شد و معامله دمو بسته شد.")
+            val fresh=analyze(sets.first,sets.second,sets.third)
+            if(fresh!=null){
+                signal=fresh
+                if(latestAuto&&latestPosition==null&&fresh.side!="WAIT"&&fresh.score>=72){
+                    val cashRisk=balance*latestRisk.toDouble()/100.0
+                    val qty=cashRisk/abs(fresh.entry-fresh.stop).coerceAtLeast(fresh.entry*0.0005)
+                    position=DemoPosition(selected,fresh.side,fresh.entry,fresh.stop,fresh.target,qty)
+                    speak("معامله دمو "+fresh.side+" روی "+selected+" باز شد.")
                 }
             }
-            val fresh = signal
-            if (autoDemo && position == null && fresh != null && fresh.side != "WAIT" && fresh.score >= 72) {
-                val riskCash = balance * (riskPercent.toDouble() / 100.0)
-                val size = riskCash * fresh.entry / max(abs(fresh.entry - fresh.stop), 0.0000001)
-                position = DemoPosition(selected, fresh.side, fresh.entry, fresh.stop, fresh.target, min(size, balance * 3.0))
-                speak("فرصت مناسب پیدا شد. معامله دمو " + (if (fresh.side == "LONG") "لانگ" else "شورت") + " باز شد.")
-            }
-            delay(25_000)
+            delay(45000)
+        }
+    }
+    LaunchedEffect(markets,position){
+        val open=position?:return@LaunchedEffect
+        val live=markets.firstOrNull{it.symbol==open.symbol}?.price?:return@LaunchedEffect
+        val stopHit=if(open.side=="LONG")live<=open.stop else live>=open.stop
+        val targetHit=if(open.side=="LONG")live>=open.target else live<=open.target
+        if(stopHit||targetHit){
+            val pnl=if(open.side=="LONG")(live-open.entry)*open.quantity else(open.entry-live)*open.quantity
+            balance+=pnl
+            history=listOf(ClosedTrade(open.symbol,open.side,open.entry,live,pnl))+history
+            position=null
+            speak(if(pnl>=0)"معامله دمو با سود بسته شد." else "معامله دمو با ضرر بسته شد.")
         }
     }
 
-    MaterialTheme(colorScheme = darkColorScheme(background = Bg, surface = Panel, primary = Gold, secondary = Gold, onBackground = Color.White, onSurface = Color.White)) {
-        Column(Modifier.fillMaxSize().background(Bg)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("TRADE MOHAMMAD", color = Gold, fontSize = 21.sp, fontWeight = FontWeight.Black)
-                    Text("AI MARKET TERMINAL  •  NOBITEX", color = Muted, fontSize = 9.sp)
+    MaterialTheme(colorScheme=darkColorScheme(primary=Gold,background=Bg,surface=Panel,onBackground=White,onSurface=White)){
+        Column(Modifier.fillMaxSize().background(Bg)){
+            Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal=14.dp,vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                Column{
+                    Text("TRADE MOHAMMAD",color=Gold,fontSize=17.sp,fontWeight=FontWeight.Black)
+                    Text(connection,color=if(connection.startsWith("متصل"))Green else Muted,fontSize=10.sp)
                 }
-                Surface(color = Color(0xFF2C2414), shape = RoundedCornerShape(20.dp)) {
-                    Text("DEMO", color = Gold, modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp), fontWeight = FontWeight.Bold)
+                Column(horizontalAlignment=Alignment.End){
+                    Text("DEMO MODE",color=Gold,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                    Text(markets.firstOrNull{it.symbol==selected}?.let{formatPrice(it.price)}?:"—",color=White,fontWeight=FontWeight.Bold)
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(connection, color = if (connection.contains("برقرار")) Green else Gold, fontSize = 11.sp)
-                TextButton(onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }) { Text("🎙 فرمان صوتی", color = Gold, fontSize = 11.sp) }
-            }
-            when (tab) {
-                0 -> Dashboard(markets, selected, { selected = it }, candles, timeframe, { timeframe = it }, signal, position, balance, totalTrades, wins, autoDemo, { autoDemo = it }, { s ->
-                    if (s != null && s.side != "WAIT" && position == null) {
-                        position = DemoPosition(selected, s.side, s.entry, s.stop, s.target, balance * 0.25)
+            when(tab){
+                0->ChartScreen(markets,selected,{selected=it},timeframe,{timeframe=it},candles,signal,position,balance,autoDemo,{autoDemo=it},risk,{
+                    val s=signal
+                    if(position==null&&s!=null&&s.side!="WAIT"){
+                        val qty=(balance*risk.toDouble()/100.0)/abs(s.entry-s.stop).coerceAtLeast(s.entry*0.0005)
+                        position=DemoPosition(selected,s.side,s.entry,s.stop,s.target,qty)
                         speak("معامله دمو با دستور شما باز شد.")
                     }
                 })
-                1 -> MarketsPage(markets, selected, { selected = it })
-                2 -> SignalPage(selected, signal, candles, timeframe, { timeframe = it }, { speak(it) })
-                3 -> ReportsPage(balance, totalTrades, wins, position)
-                else -> SettingsPage(owner, riskPercent, { riskPercent = it }, autoDemo, { autoDemo = it }, voiceEnabled, { voiceEnabled = it }, speechRate, { speechRate = it }, { speak(it) })
+                1->MarketsScreen(markets,selected,{selected=it})
+                2->AnalysisScreen(selected,signal,candles,timeframe,{timeframe=it},{speak(it)})
+                3->ReportsScreen(balance,history,position)
+                else->SettingsScreen(owner,risk,{risk=it},autoDemo,{autoDemo=it},voiceOn,{voiceOn=it},speechRate,{speechRate=it},{speak(it)})
             }
-            NavigationBar(containerColor = Color(0xFF111318), contentColor = Gold) {
-                val labels = listOf("خانه", "بازار", "تحلیل", "گزارش", "تنظیمات")
-                val icons = listOf("⌂", "◈", "⌁", "▤", "⚙")
-                labels.forEachIndexed { index, label ->
-                    NavigationBarItem(selected = tab == index, onClick = { tab = index }, icon = { Text(icons[index], color = if (tab == index) Gold else Muted, fontSize = 18.sp) }, label = { Text(label, fontSize = 10.sp) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Gold, selectedTextColor = Gold, indicatorColor = Color(0xFF302617), unselectedTextColor = Muted))
+            NavigationBar(containerColor=Panel,contentColor=Gold,tonalElevation=0.dp){
+                val labels=listOf("نمودار","بازارها","تحلیل","گزارش","تنظیمات")
+                val icons=listOf("▥","◈","⌁","▤","⚙")
+                labels.forEachIndexed{index,label->
+                    NavigationBarItem(selected=tab==index,onClick={tab=index},
+                        icon={Text(icons[index],fontSize=19.sp,color=if(tab==index)Gold else Muted)},
+                        label={Text(label,fontSize=10.sp)},
+                        colors=NavigationBarItemDefaults.colors(selectedIconColor=Gold,selectedTextColor=Gold,indicatorColor=Color(0xFF342B16),unselectedTextColor=Muted))
                 }
             }
         }
     }
-
-    if (askName) {
-        AlertDialog(
-            onDismissRequest = { },
-            containerColor = Panel,
-            title = { Text("به Trade Mohammad خوش اومدی", color = Gold) },
-            text = {
-                Column {
-                    Text("دوست داری دستیار با چه اسمی صدات کنه؟", color = Color.White)
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text("نام دلخواه") }, singleLine = true)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val clean = nameInput.trim()
-                    if (clean.isNotBlank()) {
-                        owner = clean
-                        prefs.edit().putString("owner", clean).apply()
-                        askName = false
-                    }
-                }) { Text("ذخیره", color = Gold) }
-            }
-        )
+    if(askName){
+        AlertDialog(onDismissRequest={},containerColor=Panel,
+            title={Text("Trade Mohammad",color=Gold,fontWeight=FontWeight.Bold)},
+            text={Column{Text("دوست داری با چه اسمی صدات کنم؟",color=White);OutlinedTextField(value=nameDraft,onValueChange={nameDraft=it},label={Text("نام دلخواه")},singleLine=true)}},
+            confirmButton={TextButton(onClick={if(nameDraft.isNotBlank()){owner=nameDraft.trim();prefs.edit().putString("owner",owner).apply();askName=false}}){Text("ذخیره",color=Gold)}})
     }
 }
 
 @Composable
-private fun Dashboard(
-    markets: List<Market>, selected: String, onSelect: (String) -> Unit, candles: List<Candle>,
-    timeframe: String, onTimeframe: (String) -> Unit, signal: Signal?, position: DemoPosition?,
-    balance: Double, trades: Int, wins: Int, autoDemo: Boolean, onAuto: (Boolean) -> Unit,
-    onOpenSignal: (Signal?) -> Unit
-) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp).padding(bottom = 4.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricCard("موجودی دمو", String.format(Locale.US, "%.2f USDT", balance), Modifier.weight(1f))
-            MetricCard("معاملات بسته", trades.toString(), Modifier.weight(1f))
-            MetricCard("درصد برد", if (trades == 0) "—" else String.format(Locale.US, "%.0f%%", wins * 100.0 / trades), Modifier.weight(1f))
+private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->Unit,timeframe:String,onTimeframe:(String)->Unit,candles:List<Candle>,signal:Signal?,position:DemoPosition?,balance:Double,autoDemo:Boolean,onAuto:(Boolean)->Unit,risk:Float,onOpen:()->Unit){
+    Column(Modifier.fillMaxSize()){
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).background(Panel).padding(7.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            markets.take(20).forEach{m->Surface(color=if(m.symbol==selected)Color(0xFF3B321B)else Panel2,shape=RoundedCornerShape(7.dp),modifier=Modifier.clickable{onSelect(m.symbol)}){
+                Text(m.symbol,color=if(m.symbol==selected)Gold else Muted,modifier=Modifier.padding(horizontal=9.dp,vertical=8.dp),fontSize=11.sp,fontWeight=FontWeight.Bold)
+            }}
         }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Text("نمودار بازار", color = Color.White, fontWeight = FontWeight.Bold)
-            Text(selected, color = Gold, fontWeight = FontWeight.Bold)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(vertical = 7.dp)) {
-            listOf("1", "5", "15").forEach { tf ->
-                FilterChip(selected = timeframe == tf, onClick = { onTimeframe(tf) }, label = { Text(tf + "m") }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF3A2D17), selectedLabelColor = Gold))
-            }
-        }
-        CandleChart(candles.takeLast(55), Modifier.fillMaxWidth().height(170.dp))
-        Spacer(Modifier.height(9.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("تحلیل چندتایم‌فریمی", color = Color.White, fontWeight = FontWeight.Bold)
-                    SignalBadge(signal?.side ?: "در انتظار")
-                }
-                Spacer(Modifier.height(7.dp))
-                Text(signal?.reason ?: "در انتظار دریافت کندل‌های کافی از نوبیتکس…", color = Muted, fontSize = 11.sp)
-                if (signal != null && signal.side != "WAIT") {
-                    Text("امتیاز: " + signal.score + "/100", color = Gold, fontWeight = FontWeight.Bold)
-                    Text("ورود: " + formatPrice(signal.entry) + "   حدضرر: " + formatPrice(signal.stop), color = Color.White, fontSize = 11.sp)
-                    Text("حدسود: " + formatPrice(signal.target), color = Green, fontSize = 11.sp)
-                    OutlinedButton(onClick = { onOpenSignal(signal) }, modifier = Modifier.fillMaxWidth()) { Text("باز کردن معامله دمو با دستور من", color = Gold) }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom=6.dp)){
+            val market=markets.firstOrNull{it.symbol==selected}
+            Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=9.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                Column{Text(selected,color=White,fontSize=18.sp,fontWeight=FontWeight.Bold);Text(market?.label?:"Nobitex spot",color=Muted,fontSize=10.sp)}
+                Column(horizontalAlignment=Alignment.End){
+                    Text(market?.let{formatPrice(it.price)}?:"—",color=White,fontSize=17.sp,fontWeight=FontWeight.Bold)
+                    val change=market?.change?:0.0
+                    Text(String.format(Locale.US,"%+.2f%%",change),color=if(change>=0)Green else Red,fontSize=11.sp)
                 }
             }
-        }
-        Spacer(Modifier.height(9.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(13.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text("معامله خودکار دمو", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("فقط با داده واقعی؛ بدون سفارش واقعی", color = Muted, fontSize = 10.sp)
-                    }
-                    Switch(checked = autoDemo, onCheckedChange = onAuto, colors = SwitchDefaults.colors(checkedThumbColor = Gold, checkedTrackColor = Color(0xFF65502A)))
-                }
-                Text(if (position == null) "موقعیت بازی فعال نیست" else "موقعیت باز: " + position.symbol + " / " + position.side, color = if (position == null) Muted else Gold, fontSize = 11.sp)
+            Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                Row{listOf("1","5","15").forEach{tf->TextButton(onClick={onTimeframe(tf)},contentPadding=PaddingValues(horizontal=10.dp,vertical=1.dp)){Text(tf+"m",color=if(timeframe==tf)Gold else Muted,fontWeight=if(timeframe==tf)FontWeight.Bold else FontWeight.Normal)}}}
+                Text("OHLC • "+candles.size+" bars",color=Muted,fontSize=10.sp)
             }
-        }
-    }
-}
-
-@Composable
-private fun MetricCard(title: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
-        Column(Modifier.padding(10.dp)) {
-            Text(title, color = Muted, fontSize = 9.sp)
-            Text(value, color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun MarketsPage(markets: List<Market>, selected: String, onSelect: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-        Text("تمام بازارهای قابل دریافت", color = Gold, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(vertical = 10.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            items(markets, key = { it.symbol }) { market ->
-                Card(modifier = Modifier.fillMaxWidth().clickable { onSelect(market.symbol) }, colors = CardDefaults.cardColors(containerColor = if (market.symbol == selected) Color(0xFF302617) else Panel), shape = RoundedCornerShape(12.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column {
-                            Text(market.symbol, color = Color.White, fontWeight = FontWeight.Bold)
-                            Text(market.label, color = Muted, fontSize = 10.sp)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(formatPrice(market.price), color = Gold, fontWeight = FontWeight.Bold)
-                            Text(String.format(Locale.US, "%+.2f%%", market.change), color = if (market.change >= 0) Green else Red, fontSize = 11.sp)
-                        }
-                    }
+            TradingChart(candles,Modifier.fillMaxWidth().height(360.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=7.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Text("● EMA 9",color=Gold,fontSize=9.sp);Text("● EMA 21",color=Color(0xFF4C9AFF),fontSize=9.sp);Text("● RSI 14",color=Color(0xFFB18CFF),fontSize=9.sp);Text("● VOL",color=Muted,fontSize=9.sp)
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                SmallMetric("موجودی دمو",String.format(Locale.US,"%.2f USDT",balance),Modifier.weight(1f))
+                SmallMetric("ریسک هر معامله",String.format(Locale.US,"%.1f%%",risk),Modifier.weight(1f))
+            }
+            Card(Modifier.fillMaxWidth().padding(10.dp),colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(11.dp)){
+                Column(Modifier.padding(12.dp)){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("تحلیل چندتایم‌فریمی",color=White,fontWeight=FontWeight.Bold);SignalTag(signal?.side?:"WAIT")}
+                    Text(signal?.reason?:"در حال دریافت داده‌های تحلیلی…",color=Muted,fontSize=11.sp,modifier=Modifier.padding(top=6.dp))
+                    if(signal!=null){Text("امتیاز "+signal.score+"/100 • ورود "+formatPrice(signal.entry),color=Gold,fontSize=11.sp);Text("حد ضرر "+formatPrice(signal.stop)+" • حد سود "+formatPrice(signal.target),color=White,fontSize=11.sp)}
+                    Button(onClick=onOpen,enabled=signal!=null&&signal.side!="WAIT"&&position==null,modifier=Modifier.fillMaxWidth().padding(top=7.dp),colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Color.Black)){Text("باز کردن معامله دمو",fontWeight=FontWeight.Bold)}
+                }
+            }
+            Card(Modifier.fillMaxWidth().padding(horizontal=10.dp),colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(11.dp)){
+                Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                    Column(Modifier.weight(1f)){Text("معامله خودکار دمو",color=White,fontWeight=FontWeight.Bold);Text(if(position==null)"بدون موقعیت باز" else position.symbol+" • "+position.side+" • ورود "+formatPrice(position.entry),color=Muted,fontSize=10.sp)}
+                    Switch(checked=autoDemo,onCheckedChange=onAuto,colors=SwitchDefaults.colors(checkedThumbColor=Gold,checkedTrackColor=Color(0xFF6C5518)))
                 }
             }
         }
@@ -331,215 +243,157 @@ private fun MarketsPage(markets: List<Market>, selected: String, onSelect: (Stri
 }
 
 @Composable
-private fun SignalPage(symbol: String, signal: Signal?, candles: List<Candle>, timeframe: String, onTimeframe: (String) -> Unit, speak: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(14.dp)) {
-        Text("تحلیل هوشمند بازار", color = Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text(symbol + " • داده‌های کندلی زنده نوبیتکس", color = Muted, fontSize = 11.sp)
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("1", "5", "15").forEach { tf -> FilterChip(selected = timeframe == tf, onClick = { onTimeframe(tf) }, label = { Text(tf + " دقیقه") }) }
+private fun TradingChart(data:List<Candle>,modifier:Modifier=Modifier){
+    val context=LocalContext.current
+    val json=remember(data){
+        val a=JSONArray()
+        data.forEach{c->a.put(JSONObject().put("time",c.time).put("open",c.open).put("high",c.high).put("low",c.low).put("close",c.close).put("volume",c.volume))}
+        a.toString()
+    }
+    AndroidView(modifier=modifier.background(Color(0xFF0B0E11)),factory={
+        WebView(context).apply{
+            setBackgroundColor(android.graphics.Color.rgb(11,14,17))
+            settings.javaScriptEnabled=true
+            settings.domStorageEnabled=true
+            settings.loadsImagesAutomatically=false
+            settings.setSupportZoom(false)
+            webViewClient=object:WebViewClient(){
+                override fun onPageFinished(view:WebView,url:String){view.tag=true;view.evaluateJavascript("setCandles("+json+")",null)}
+            }
+            loadUrl("file:///android_asset/chart.html")
         }
-        CandleChart(candles.takeLast(70), Modifier.fillMaxWidth().height(210.dp))
-        Spacer(Modifier.height(12.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-            Column(Modifier.padding(15.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("نتیجه تحلیل", color = Color.White, fontWeight = FontWeight.Bold)
-                    SignalBadge(signal?.side ?: "در انتظار")
+    },update={web->if(web.tag==true)web.evaluateJavascript("setCandles("+json+")",null)})
+}
+
+@Composable
+private fun SmallMetric(label:String,value:String,modifier:Modifier=Modifier){
+    Card(modifier,colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(9.dp)){
+        Column(Modifier.padding(10.dp)){Text(label,color=Muted,fontSize=9.sp);Text(value,color=Gold,fontSize=12.sp,fontWeight=FontWeight.Bold)}
+    }
+}
+
+@Composable
+private fun MarketsScreen(markets:List<Market>,selected:String,onSelect:(String)->Unit){
+    Column(Modifier.fillMaxSize().padding(horizontal=12.dp)){
+        Text("بازارهای نوبیتکس",color=Gold,fontWeight=FontWeight.Bold,fontSize=18.sp,modifier=Modifier.padding(vertical=12.dp))
+        LazyColumn(verticalArrangement=Arrangement.spacedBy(5.dp)){
+            items(markets,key={it.symbol}){m->
+                Row(Modifier.fillMaxWidth().background(if(m.symbol==selected)Color(0xFF302817)else Panel, RoundedCornerShape(9.dp)).clickable{onSelect(m.symbol)}.padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                    Column{Text(m.symbol,color=White,fontWeight=FontWeight.Bold);Text(m.label,color=Muted,fontSize=10.sp)}
+                    Column(horizontalAlignment=Alignment.End){Text(formatPrice(m.price),color=White,fontWeight=FontWeight.Bold);Text(String.format(Locale.US,"%+.2f%%",m.change),color=if(m.change>=0)Green else Red,fontSize=11.sp)}
                 }
-                Text(signal?.reason ?: "هنوز داده کافی برای تحلیل دریافت نشده است.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-                if (signal != null && signal.side != "WAIT") {
-                    Text("امتیاز تحلیلی: " + signal.score + "/100", color = Gold)
-                    Text("ورود " + formatPrice(signal.entry), color = Color.White)
-                    Text("حد ضرر " + formatPrice(signal.stop), color = Red)
-                    Text("حد سود " + formatPrice(signal.target), color = Green)
-                }
-                TextButton(onClick = { speak(signal?.reason ?: "هنوز داده کافی برای تحلیل ندارم.") }) { Text("خواندن نتیجه با صدا", color = Gold) }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text("این نسخه از قواعد تکنیکال استفاده می‌کند؛ مدل یادگیری ماشین اختصاصی هنوز آموزش ندیده است.", color = Muted, fontSize = 10.sp)
     }
 }
 
 @Composable
-private fun ReportsPage(balance: Double, trades: Int, wins: Int, position: DemoPosition?) {
-    Column(Modifier.fillMaxSize().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("گزارش معاملات دمو", color = Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        MetricCard("موجودی فعلی", String.format(Locale.US, "%.2f USDT", balance), Modifier.fillMaxWidth())
-        MetricCard("معاملات بسته‌شده", trades.toString(), Modifier.fillMaxWidth())
-        MetricCard("معاملات موفق", wins.toString(), Modifier.fillMaxWidth())
-        MetricCard("نرخ برد", if (trades == 0) "هنوز داده‌ای نیست" else String.format(Locale.US, "%.1f%%", wins * 100.0 / trades), Modifier.fillMaxWidth())
-        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-            Column(Modifier.padding(14.dp)) {
-                Text("وضعیت فعلی", color = Gold, fontWeight = FontWeight.Bold)
-                Text(if (position == null) "معامله بازی وجود ندارد" else position.symbol + " / " + position.side + " • ورود " + formatPrice(position.entry), color = Color.White)
+private fun AnalysisScreen(symbol:String,signal:Signal?,candles:List<Candle>,timeframe:String,onTimeframe:(String)->Unit,speak:(String)->Unit){
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)){
+        Text("تحلیل تکنیکال",color=Gold,fontSize=19.sp,fontWeight=FontWeight.Bold);Text(symbol+" • داده OHLC نوبیتکس",color=Muted,fontSize=11.sp)
+        Row(horizontalArrangement=Arrangement.spacedBy(4.dp),modifier=Modifier.padding(vertical=8.dp)){listOf("1","5","15").forEach{tf->FilterChip(selected=timeframe==tf,onClick={onTimeframe(tf)},label={Text(tf+" دقیقه")})}}
+        TradingChart(candles,Modifier.fillMaxWidth().height(300.dp))
+        Card(Modifier.fillMaxWidth().padding(top=10.dp),colors=CardDefaults.cardColors(containerColor=Panel)){
+            Column(Modifier.padding(14.dp)){
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("سیگنال",color=White,fontWeight=FontWeight.Bold);SignalTag(signal?.side?:"WAIT")}
+                Text(signal?.reason?:"داده کافی دریافت نشده است.",color=Muted,fontSize=12.sp,modifier=Modifier.padding(top=8.dp))
+                if(signal!=null){Text("امتیاز: "+signal.score+"/100",color=Gold);Text("ورود: "+formatPrice(signal.entry),color=White);Text("حد ضرر: "+formatPrice(signal.stop),color=Red);Text("حد سود: "+formatPrice(signal.target),color=Green)}
+                TextButton(onClick={speak(signal?.reason?:"داده کافی برای تحلیل وجود ندارد.")}){Text("پخش صوتی تحلیل",color=Gold)}
             }
         }
-        Text("آمار این نسخه در حافظه اجرای فعلی نگهداری می‌شود؛ تاریخچه پایدار و بک‌تست کامل در مراحل بعدی اضافه می‌شود.", color = Muted, fontSize = 10.sp)
+        Text("موتور تحلیل این نسخه قانون‌محور است؛ مدل یادگیری ماشین آموزش‌دیده ادعا نمی‌شود.",color=Muted,fontSize=10.sp,modifier=Modifier.padding(top=10.dp))
     }
 }
 
 @Composable
-private fun SettingsPage(owner: String, risk: Float, onRisk: (Float) -> Unit, auto: Boolean, onAuto: (Boolean) -> Unit, voice: Boolean, onVoice: (Boolean) -> Unit, rate: Float, onRate: (Float) -> Unit, speak: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("تنظیمات", color = Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("صاحب برنامه: " + owner, color = Color.White)
-        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-            Column(Modifier.padding(14.dp)) {
-                Text("ریسک هر معامله دمو: " + String.format(Locale.US, "%.1f%%", risk), color = Gold)
-                Slider(value = risk, onValueChange = onRisk, valueRange = 0.25f..3f)
-                Text("حالت معامله خودکار دمو", color = Color.White)
-                Switch(checked = auto, onCheckedChange = onAuto)
-            }
+private fun ReportsScreen(balance:Double,history:List<ClosedTrade>,position:DemoPosition?){
+    Column(Modifier.fillMaxSize().padding(14.dp)){
+        Text("گزارش معاملات دمو",color=Gold,fontSize=18.sp,fontWeight=FontWeight.Bold)
+        SmallMetric("موجودی",String.format(Locale.US,"%.2f USDT",balance),Modifier.fillMaxWidth().padding(top=10.dp))
+        SmallMetric("معاملات بسته‌شده",history.size.toString(),Modifier.fillMaxWidth().padding(top=8.dp))
+        SmallMetric("معاملات سودده",history.count{it.pnl>0}.toString(),Modifier.fillMaxWidth().padding(top=8.dp))
+        if(position!=null)Text("موقعیت باز: "+position.symbol+" / "+position.side+" • "+formatPrice(position.entry),color=Gold,modifier=Modifier.padding(top=12.dp))
+        Text("تاریخچه این نشست",color=White,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=16.dp,bottom=8.dp))
+        LazyColumn(verticalArrangement=Arrangement.spacedBy(6.dp)){
+            items(history){t->Row(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(8.dp)).padding(11.dp),horizontalArrangement=Arrangement.SpaceBetween){
+                Column{Text(t.symbol+" • "+t.side,color=White,fontWeight=FontWeight.Bold);Text("ورود "+formatPrice(t.entry)+" / خروج "+formatPrice(t.exit),color=Muted,fontSize=10.sp)}
+                Text(String.format(Locale.US,"%+.2f USDT",t.pnl),color=if(t.pnl>=0)Green else Red,fontWeight=FontWeight.Bold)
+            }}
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-            Column(Modifier.padding(14.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("اعلان صوتی", color = Color.White)
-                    Switch(checked = voice, onCheckedChange = onVoice)
-                }
-                Text("سرعت صدا: " + String.format(Locale.US, "%.1f", rate), color = Gold)
-                Slider(value = rate, onValueChange = onRate, valueRange = 0.7f..1.3f)
-                TextButton(onClick = { speak("سلام " + owner + " جان! من دستیار معاملاتی تو هستم.") }) { Text("آزمایش صدا", color = Gold) }
-            }
-        }
-        Text("تمام معاملات این نسخه آزمایشی هستند و سفارش واقعی به نوبیتکس ارسال نمی‌شود.", color = Muted, fontSize = 11.sp)
     }
 }
 
 @Composable
-private fun SignalBadge(side: String) {
-    val color = when (side) { "LONG" -> Green; "SHORT" -> Red; else -> Gold }
-    Surface(color = color.copy(alpha = 0.16f), shape = RoundedCornerShape(20.dp)) {
-        Text(side, color = color, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+private fun SettingsScreen(owner:String,risk:Float,onRisk:(Float)->Unit,auto:Boolean,onAuto:(Boolean)->Unit,voice:Boolean,onVoice:(Boolean)->Unit,rate:Float,onRate:(Float)->Unit,speak:(String)->Unit){
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        Text("تنظیمات",color=Gold,fontSize=19.sp,fontWeight=FontWeight.Bold);Text("نام صاحب برنامه: "+owner,color=White)
+        Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
+            Text("ریسک هر معامله: "+String.format(Locale.US,"%.1f%%",risk),color=Gold);Slider(value=risk,onValueChange=onRisk,valueRange=0.25f..3f)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("معامله خودکار دمو",color=White);Switch(checked=auto,onCheckedChange=onAuto)}
+        }}
+        Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("اعلان صوتی",color=White);Switch(checked=voice,onCheckedChange=onVoice)}
+            Text("سرعت صدا: "+String.format(Locale.US,"%.1f",rate),color=Gold);Slider(value=rate,onValueChange=onRate,valueRange=0.7f..1.3f)
+            TextButton(onClick={speak("سلام "+owner+" جان. صدای برنامه آماده است.")}){Text("آزمایش صدا",color=Gold)}
+        }}
+        Text("فقط معاملات شبیه‌سازی‌شده؛ هیچ سفارش واقعی یا دسترسی حساب صرافی وجود ندارد.",color=Muted,fontSize=11.sp)
     }
 }
 
 @Composable
-private fun CandleChart(data: List<Candle>, modifier: Modifier = Modifier) {
-    Canvas(modifier.background(Color(0xFF101217), RoundedCornerShape(12.dp)).padding(8.dp)) {
-        if (data.isEmpty()) return@Canvas
-        val minPrice = data.minOf { it.low }
-        val maxPrice = data.maxOf { it.high }
-        val range = max(maxPrice - minPrice, maxPrice * 0.0001)
-        val slot = size.width / data.size
-        data.forEachIndexed { index, candle ->
-            val x = slot * index + slot / 2f
-            val yHigh = size.height - ((candle.high - minPrice) / range * size.height).toFloat()
-            val yLow = size.height - ((candle.low - minPrice) / range * size.height).toFloat()
-            val yOpen = size.height - ((candle.open - minPrice) / range * size.height).toFloat()
-            val yClose = size.height - ((candle.close - minPrice) / range * size.height).toFloat()
-            val color = if (candle.close >= candle.open) Green else Red
-            drawLine(color, Offset(x, yHigh), Offset(x, yLow), strokeWidth = 1.5f)
-            val top = min(yOpen, yClose)
-            val bottom = max(yOpen, yClose)
-            drawLine(color, Offset(x, top), Offset(x, max(top + 2f, bottom)), strokeWidth = max(2f, slot * 0.58f))
-        }
-    }
+private fun SignalTag(side:String){
+    val c=when(side){"LONG"->Green;"SHORT"->Red;else->Gold}
+    Surface(color=c.copy(alpha=0.14f),shape=RoundedCornerShape(7.dp)){Text(side,color=c,modifier=Modifier.padding(horizontal=10.dp,vertical=5.dp),fontSize=10.sp,fontWeight=FontWeight.Bold)}
 }
 
-private fun fetchMarkets(): List<Market> {
-    return try {
-        val root = JSONObject(httpGet("https://apiv2.nobitex.ir/market/stats"))
-        val stats = root.optJSONObject("stats") ?: return emptyList()
-        val result = mutableListOf<Market>()
-        val keys = stats.keys()
-        while (keys.hasNext()) {
-            val key = keys.next()
-            val item = stats.optJSONObject(key) ?: continue
-            if (key == "global" || item.optBoolean("isClosed", false)) continue
-            val parts = key.split("-")
-            if (parts.size != 2) continue
-            val symbol = (parts[0] + if (parts[1] == "rls") "IRT" else parts[1]).uppercase(Locale.ROOT)
-            val price = item.optString("latest").toDoubleOrNull() ?: item.optString("mark").toDoubleOrNull() ?: continue
-            val change = item.optString("dayChange").toDoubleOrNull() ?: 0.0
-            val volume = item.optString("volumeDst").toDoubleOrNull() ?: 0.0
-            result.add(Market(symbol, key.uppercase(Locale.ROOT), price, change, volume))
+private fun fetchMarkets():List<Market>{
+    return try{
+        val stats=JSONObject(httpGet("https://apiv2.nobitex.ir/market/stats")).optJSONObject("stats")?:return emptyList()
+        val out=mutableListOf<Market>();val keys=stats.keys()
+        while(keys.hasNext()){
+            val key=keys.next();val item=stats.optJSONObject(key)?:continue
+            if(key=="global"||item.optBoolean("isClosed",false))continue
+            val parts=key.split("-");if(parts.size!=2)continue
+            val symbol=(parts[0]+if(parts[1]=="rls")"IRT" else parts[1]).uppercase(Locale.ROOT)
+            val price=item.optString("latest").toDoubleOrNull()?:item.optString("mark").toDoubleOrNull()?:continue
+            out.add(Market(symbol,key.uppercase(Locale.ROOT),price,item.optString("dayChange").toDoubleOrNull()?:0.0,item.optString("volumeDst").toDoubleOrNull()?:0.0))
         }
-        result.sortedByDescending { it.volume }
-    } catch (_: Exception) { emptyList() }
+        out.sortedByDescending{it.volume}
+    }catch(_:Exception){emptyList()}
 }
 
-private fun fetchCandles(symbol: String, resolution: String): List<Candle> {
-    return try {
-        val to = System.currentTimeMillis() / 1000
-        val address = "https://apiv2.nobitex.ir/market/udf/history?symbol=" + symbol + "&resolution=" + resolution + "&countback=120&to=" + to
-        val json = JSONObject(httpGet(address))
-        if (json.optString("s") != "ok") return emptyList()
-        val times = json.optJSONArray("t") ?: return emptyList()
-        val opens = json.optJSONArray("o") ?: return emptyList()
-        val highs = json.optJSONArray("h") ?: return emptyList()
-        val lows = json.optJSONArray("l") ?: return emptyList()
-        val closes = json.optJSONArray("c") ?: return emptyList()
-        val volumes = json.optJSONArray("v")
-        val out = mutableListOf<Candle>()
-        val count = min(times.length(), min(opens.length(), min(highs.length(), min(lows.length(), closes.length()))))
-        for (i in 0 until count) out.add(Candle(times.optLong(i), opens.optDouble(i), highs.optDouble(i), lows.optDouble(i), closes.optDouble(i), volumes?.optDouble(i) ?: 0.0))
+private fun fetchCandles(symbol:String,resolution:String):List<Candle>{
+    return try{
+        val to=System.currentTimeMillis()/1000;val sec=(resolution.toLongOrNull()?:15L)*60L;val from=to-sec*240L
+        val url="https://apiv2.nobitex.ir/market/udf/history?symbol="+symbol+"&resolution="+resolution+"&from="+from+"&to="+to
+        val j=JSONObject(httpGet(url));if(j.optString("s")!="ok")return emptyList()
+        val t=j.optJSONArray("t")?:return emptyList();val o=j.optJSONArray("o")?:return emptyList();val h=j.optJSONArray("h")?:return emptyList();val l=j.optJSONArray("l")?:return emptyList();val c=j.optJSONArray("c")?:return emptyList();val v=j.optJSONArray("v")
+        val n=min(t.length(),min(o.length(),min(h.length(),min(l.length(),c.length()))));val out=ArrayList<Candle>(n)
+        for(i in 0 until n)out.add(Candle(t.optLong(i),o.optDouble(i),h.optDouble(i),l.optDouble(i),c.optDouble(i),v?.optDouble(i)?:0.0))
         out
-    } catch (_: Exception) { emptyList() }
+    }catch(_:Exception){emptyList()}
 }
 
-private fun httpGet(address: String): String {
-    val connection = (URL(address).openConnection() as HttpURLConnection).apply {
-        requestMethod = "GET"
-        connectTimeout = 9000
-        readTimeout = 9000
-        setRequestProperty("Accept", "application/json")
-        setRequestProperty("User-Agent", "TradeMohammad-Android")
-    }
-    try {
-        if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP " + connection.responseCode)
-        return connection.inputStream.bufferedReader().use { it.readText() }
-    } finally { connection.disconnect() }
+private fun httpGet(address:String):String{
+    val c=URL(address).openConnection() as HttpURLConnection
+    c.requestMethod="GET";c.connectTimeout=6000;c.readTimeout=6000;c.setRequestProperty("Accept","application/json");c.setRequestProperty("User-Agent","TradeMohammad-Android")
+    try{if(c.responseCode !in 200..299)throw IllegalStateException("HTTP "+c.responseCode);return c.inputStream.bufferedReader().use{it.readText()}}finally{c.disconnect()}
 }
 
-private fun analyze(one: List<Candle>, five: List<Candle>, fifteen: List<Candle>): Signal? {
-    if (one.size < 30 || five.size < 30 || fifteen.size < 30) return null
-    val directions = listOf(one, five, fifteen).map { list ->
-        val closes = list.map { it.close }
-        val fast = ema(closes, 9)
-        val slow = ema(closes, 21)
-        when { closes.last() > fast && fast > slow -> 1; closes.last() < fast && fast < slow -> -1; else -> 0 }
-    }
-    val rsiValue = rsi(one.map { it.close })
-    val last = one.last()
-    val previous = one[one.lastIndex - 1]
-    val engulfBull = last.close > last.open && previous.close < previous.open && last.close >= previous.open && last.open <= previous.close
-    val engulfBear = last.close < last.open && previous.close > previous.open && last.close <= previous.open && last.open >= previous.close
-    val doji = abs(last.close - last.open) / max(last.high - last.low, 0.0000001) < 0.12
-    val bullCount = directions.count { it > 0 }
-    val bearCount = directions.count { it < 0 }
-    val side = when { bullCount >= 2 && rsiValue in 48.0..69.0 -> "LONG"; bearCount >= 2 && rsiValue in 31.0..52.0 -> "SHORT"; else -> "WAIT" }
-    val candleNote = when { engulfBull -> "پوشای صعودی"; engulfBear -> "پوشای نزولی"; doji -> "دوجی؛ تردید بازار"; else -> "بدون الگوی پوشای مشخص" }
-    val score = when (side) {
-        "LONG" -> 55 + bullCount * 10 + if (engulfBull) 8 else 0
-        "SHORT" -> 55 + bearCount * 10 + if (engulfBear) 8 else 0
-        else -> 40 + max(bullCount, bearCount) * 5
-    }.coerceIn(0, 95)
-    val entry = last.close
-    val atr = one.takeLast(14).map { it.high - it.low }.average().coerceAtLeast(entry * 0.001)
-    val distance = atr * 1.5
-    val stop = if (side == "SHORT") entry + distance else entry - distance
-    val target = if (side == "SHORT") entry - distance * 2.0 else entry + distance * 2.0
-    val reason = "تأیید روند ۱/۵/۱۵ دقیقه: " + directions.joinToString("/") + " • RSI " + String.format(Locale.US, "%.1f", rsiValue) + " • " + candleNote
-    return Signal(side, score, entry, stop, target, reason)
+private fun analyze(one:List<Candle>,five:List<Candle>,fifteen:List<Candle>):Signal?{
+    if(one.size<30||five.size<30||fifteen.size<30)return null
+    val dirs=listOf(one,five,fifteen).map{cs->val close=cs.map{it.close};val fast=ema(close,9);val slow=ema(close,21);when{close.last()>fast&&fast>slow->1;close.last()<fast&&fast<slow->-1;else->0}}
+    val r=rsi(one.map{it.close});val last=one.last();val prev=one[one.lastIndex-1]
+    val bull=last.close>last.open&&prev.close<prev.open&&last.close>=prev.open&&last.open<=prev.close
+    val bear=last.close<last.open&&prev.close>prev.open&&last.close<=prev.open&&last.open>=prev.close
+    val up=dirs.count{it>0};val down=dirs.count{it<0}
+    val side=when{up>=2&&r in 48.0..69.0->"LONG";down>=2&&r in 31.0..52.0->"SHORT";else->"WAIT"}
+    val score=when(side){"LONG"->52+up*10+if(bull)8 else 0;"SHORT"->52+down*10+if(bear)8 else 0;else->40+max(up,down)*5}.coerceIn(0,95)
+    val entry=last.close;val atr=one.takeLast(14).map{it.high-it.low}.average().coerceAtLeast(entry*0.001);val d=atr*1.5
+    val stop=if(side=="SHORT")entry+d else entry-d;val target=if(side=="SHORT")entry-d*2 else entry+d*2
+    val reason="روند ۱/۵/۱۵ دقیقه: "+dirs.joinToString("/")+" • RSI "+String.format(Locale.US,"%.1f",r)+" • "+(if(bull)"پوشای صعودی" else if(bear)"پوشای نزولی" else "EMA و RSI")
+    return Signal(side,score,entry,stop,target,reason)
 }
-
-private fun ema(values: List<Double>, period: Int): Double {
-    val multiplier = 2.0 / (period + 1.0)
-    var result = values.take(period).average()
-    values.drop(period).forEach { result = (it - result) * multiplier + result }
-    return result
-}
-
-private fun rsi(values: List<Double>): Double {
-    val changes = values.zipWithNext { a, b -> b - a }.takeLast(14)
-    val gains = changes.filter { it > 0 }.sum() / 14.0
-    val losses = -changes.filter { it < 0 }.sum() / 14.0
-    if (losses == 0.0) return 100.0
-    val rs = gains / losses
-    return 100.0 - (100.0 / (1.0 + rs))
-}
-
-private fun formatPrice(value: Double): String = String.format(Locale.US, "%,.0f", value)
+private fun ema(values:List<Double>,period:Int):Double{val k=2.0/(period+1.0);var x=values.take(period).average();values.drop(period).forEach{x=(it-x)*k+x};return x}
+private fun rsi(values:List<Double>):Double{val d=values.zipWithNext{a,b->b-a}.takeLast(14);val gains=d.filter{it>0}.sum()/14.0;val losses=-d.filter{it<0}.sum()/14.0;if(losses==0.0)return 100.0;val rs=gains/losses;return 100.0-100.0/(1.0+rs)}
+private fun formatPrice(v:Double)=String.format(Locale.US,"%,.0f",v)

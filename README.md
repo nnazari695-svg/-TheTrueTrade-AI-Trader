@@ -1,20 +1,20 @@
-# Trade Mohammad
+# Trade Mohammad — version 0.2
 
-Android trading research and paper-trading app for Nobitex public market data.
+Android market terminal and paper-trading app for Nobitex.
 
-## First test build
-- Black and gold Persian interface branded Trade Mohammad.
-- Reads public Nobitex market statistics and the complete returned market list.
-- Fetches 1m, 5m and 15m OHLC candles for the selected market using Nobitex UDF history.
-- Rule-based multi-timeframe technical analysis with EMA, RSI and basic candle-pattern checks.
-- Signal-only and automatic paper-trading modes.
-- Simulated demo balance, stop loss and take profit; no exchange orders are submitted.
-- First-launch owner-name prompt, spoken greeting, adjustable speech rate, voice announcements and speech commands where Android speech recognition is available.
+## Version 0.2
+- TradingView Lightweight Charts embedded in Android WebView: interactive candlesticks, zoom, pan, crosshair, volume, EMA 9 and EMA 21.
+- Live public Nobitex market stats refresh every 5 seconds.
+- Selected-market OHLC history refreshes every 15 seconds for 1m, 5m or 15m.
+- Multi-timeframe rule-based LONG / SHORT / WAIT analysis.
+- Demo positions only, adjustable risk, stop loss, take profit and session trade report.
+- Persian-first interface, dark TradingView-inspired layout, voice announcements and owner greeting.
+- No real orders, exchange account login, API keys or withdrawals.
 
-## Important limitations
-This is an early test build. The signal engine is transparent rule-based technical analysis, not a trained machine-learning model. It does not guarantee profitable signals. The demo ledger and learning history are not yet persistent, and broad all-market candle scanning, full backtesting, adaptive model training and a full candlestick/indicator toolkit remain future work.
+Chart library: TradingView Lightweight Charts (Apache 2.0). Market data is supplied by Nobitex public endpoints.
 
-No account login, API key, withdrawals or real trading are implemented.
+## Notes
+Lightweight Charts is loaded from a public CDN and therefore needs an internet connection. The app uses real Nobitex OHLC and market statistics; it does not fabricate candle prices. The analysis engine is rule-based, not a trained ML model. Demo history is session-only in this build. This app is not a TradingView Advanced Charts clone and does not include every proprietary TradingView drawing tool.
 
 ## Build
 GitHub Actions builds a debug APK on pushes to main.
