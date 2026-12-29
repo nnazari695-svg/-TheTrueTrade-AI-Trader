@@ -88,6 +88,7 @@ private fun TradeMohammadApp(){
     var speechRate by remember{mutableFloatStateOf(prefs.getFloat("speech_rate",1f))}
     val tts=remember{mutableStateOf<TextToSpeech?>(null)}
     val latestPosition by rememberUpdatedState(position)
+    val latestMarkets by rememberUpdatedState(markets)
     val latestAuto by rememberUpdatedState(autoDemo)
     val latestRisk by rememberUpdatedState(risk)
     val latestBalance by rememberUpdatedState(balance)
@@ -125,10 +126,11 @@ private fun TradeMohammadApp(){
     }
     // Controlled market scanner: rank by traded volume, then request OHLC only
     // for a small candidate set to avoid flooding the public market API.
-    LaunchedEffect(markets){
-        if(markets.isEmpty())return@LaunchedEffect
+    LaunchedEffect(Unit){
         while(isActive){
-            val candidates=markets.filter{!it.symbol.equals("USDTIRT",true)}
+            val currentMarkets=latestMarkets
+            if(currentMarkets.isEmpty()){delay(5000);continue}
+            val candidates=currentMarkets.filter{!it.symbol.equals("USDTIRT",true)}
                 .sortedByDescending{it.volume}.take(5)
             val found=withContext(Dispatchers.IO){
                 val out=mutableListOf<ScanPick>()
