@@ -20,7 +20,7 @@ class AdaptiveLearningEngine(context: Context) {
 
     @Synchronized
     fun probability(features: List<Double>): Double {
-        if (features.size != FEATURE_COUNT) return 0.5
+        if (features.size != FEATURE_COUNT || features.any { !it.isFinite() }) return 0.5
         var z = bias
         for (i in weights.indices) z += weights[i] * features[i].coerceIn(-3.0, 3.0)
         return 1.0 / (1.0 + exp(-z.coerceIn(-20.0, 20.0)))
