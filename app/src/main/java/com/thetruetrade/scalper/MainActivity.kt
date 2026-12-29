@@ -84,6 +84,7 @@ private fun TradeMohammadApp(){
     val latestPosition by rememberUpdatedState(position)
     val latestAuto by rememberUpdatedState(autoDemo)
     val latestRisk by rememberUpdatedState(risk)
+    val latestBalance by rememberUpdatedState(balance)
 
     DisposableEffect(context){
         val engine=TextToSpeech(context){status->if(status==TextToSpeech.SUCCESS){try{tts.value?.language=Locale("fa","IR")}catch(_:Exception){}}}
@@ -125,7 +126,7 @@ private fun TradeMohammadApp(){
             if(fresh!=null){
                 signal=fresh
                 if(latestAuto&&latestPosition==null&&fresh.side!="WAIT"&&fresh.score>=72){
-                    val cashRisk=balance*latestRisk.toDouble()/100.0
+                    val cashRisk=latestBalance*latestRisk.toDouble()/100.0
                     val qty=cashRisk/abs(fresh.entry-fresh.stop).coerceAtLeast(fresh.entry*0.0005)
                     position=DemoPosition(selected,fresh.side,fresh.entry,fresh.stop,fresh.target,qty)
                     speak("معامله دمو "+fresh.side+" روی "+selected+" باز شد.")
@@ -218,7 +219,7 @@ private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->
             }
             TradingChart(candles,Modifier.fillMaxWidth().height(360.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=7.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                Text("● EMA 9",color=Gold,fontSize=9.sp);Text("● EMA 21",color=Color(0xFF4C9AFF),fontSize=9.sp);Text("● RSI 14",color=Color(0xFFB18CFF),fontSize=9.sp);Text("● VOL",color=Muted,fontSize=9.sp)
+                Text("● EMA 9",color=Gold,fontSize=9.sp);Text("● EMA 21",color=Color(0xFF4C9AFF),fontSize=9.sp);Text("● VOL",color=Muted,fontSize=9.sp)
             }
             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)){
                 SmallMetric("موجودی دمو",String.format(Locale.US,"%.2f USDT",balance),Modifier.weight(1f))
