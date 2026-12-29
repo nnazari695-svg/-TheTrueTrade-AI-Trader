@@ -2,6 +2,8 @@ package com.thetruetrade.scalper
 
 import android.content.Context
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.os.Bundle
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -127,6 +129,18 @@ private fun TradeMohammadApp(){
     }
 
     DisposableEffect(context){
+        val receiver=object:BroadcastReceiver(){
+            override fun onReceive(receiverContext:Context?,intent:Intent?){
+                if(intent?.action==MarketMonitorService.ACTION_POSITION_CLOSED){
+                    balance=(prefs.getString("demo_balance","1000.0")?.toDoubleOrNull()?:1000.0).let{if(it.isFinite()&&it>=0.0)it else 1000.0}
+                    position=loadPosition(prefs.getString("open_position",null))
+                    history=loadHistory(prefs.getString("trade_history",null))
+                }
+            }
+        }
+        val filter=IntentFilter(MarketMonitorService.ACTION_POSITION_CLOSED)
+        if(android.os.Build.VERSION.SDK_INT>=33)context.registerReceiver(receiver,filter,Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") context.registerReceiver(receiver,filter)
         val observer=LifecycleEventObserver{_,event->
             if(event==Lifecycle.Event.ON_RESUME){
                 balance=(prefs.getString("demo_balance","1000.0")?.toDoubleOrNull()?:1000.0).let{if(it.isFinite()&&it>=0.0)it else 1000.0}
@@ -135,7 +149,10 @@ private fun TradeMohammadApp(){
             }
         }
         context.lifecycle.addObserver(observer)
-        onDispose{context.lifecycle.removeObserver(observer)}
+        onDispose{
+            context.lifecycle.removeObserver(observer)
+            try{context.unregisterReceiver(receiver)}catch(_:Exception){}
+        }
     }
 
     // Persist the demo account and preferences locally so closing the app does not reset them.
