@@ -74,6 +74,7 @@ private fun TradeMohammadApp(){
     var scanResults by remember{mutableStateOf(emptyList<ScanPick>())}
     var scanUpdatedAtMillis by remember{mutableLongStateOf(0L)}
     var marketUpdatedAtMillis by remember{mutableLongStateOf(0L)}
+    var freshnessClock by remember{mutableLongStateOf(System.currentTimeMillis())}
     var selected by remember{mutableStateOf("BTCIRT")}
     var timeframe by remember{mutableStateOf("15")}
     var candles by remember{mutableStateOf(emptyList<Candle>())}
@@ -98,6 +99,7 @@ private fun TradeMohammadApp(){
     val latestSelected by rememberUpdatedState(selected)
     val latestTimeframe by rememberUpdatedState(timeframe)
     val latestMarketUpdate by rememberUpdatedState(marketUpdatedAtMillis)
+    val marketFresh=marketUpdatedAtMillis>0L&&freshnessClock-marketUpdatedAtMillis<=15000L
 
     DisposableEffect(context){
         val engine=TextToSpeech(context){status->if(status==TextToSpeech.SUCCESS){try{tts.value?.language=Locale("fa","IR")}catch(_:Exception){}}}
@@ -108,6 +110,7 @@ private fun TradeMohammadApp(){
         if(voiceOn){tts.value?.setSpeechRate(speechRate);tts.value?.speak(message,TextToSpeech.QUEUE_FLUSH,null,"trade_notice")}
     }
     LaunchedEffect(owner){if(owner.isNotBlank()){delay(500);speak("سلام "+owner+" جان. به ترید محمد خوش آمدی.")}}
+    LaunchedEffect(Unit){while(isActive){freshnessClock=System.currentTimeMillis();delay(5000)}}
 
     // Persist the demo account and preferences locally so closing the app does not reset them.
     LaunchedEffect(balance){prefs.edit().putString("demo_balance",balance.toString()).apply()}
@@ -262,7 +265,7 @@ private fun TradeMohammadApp(){
             Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal=14.dp,vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                 Column{
                     Text("TRADE MOHAMMAD",color=Gold,fontSize=17.sp,fontWeight=FontWeight.Black)
-                    Text(if(marketUpdatedAtMillis>0L&&System.currentTimeMillis()-marketUpdatedAtMillis>15000L)"داده بازار قدیمی • تلاش برای اتصال مجدد" else connection,color=if(connection.startsWith("متصل")&&System.currentTimeMillis()-marketUpdatedAtMillis<=15000L)Green else Muted,fontSize=10.sp)
+                    Text(if(marketUpdatedAtMillis>0L&&!marketFresh)"داده بازار قدیمی • تلاش برای اتصال مجدد" else connection,color=if(connection.startsWith("متصل")&&marketFresh)Green else Muted,fontSize=10.sp)
                 }
                 Column(horizontalAlignment=Alignment.End){
                     Text("DEMO MODE",color=Gold,fontSize=10.sp,fontWeight=FontWeight.Bold)
@@ -270,9 +273,9 @@ private fun TradeMohammadApp(){
                 }
             }
             when(tab){
-                0->ChartScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},timeframe,{timeframe=it;candles=emptyList()},candles,signal,position,balance,autoDemo,{autoDemo=it},risk,marketUpdatedAtMillis>0L&&System.currentTimeMillis()-marketUpdatedAtMillis<=15000L,{
+                0->ChartScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},timeframe,{timeframe=it;candles=emptyList()},candles,signal,position,balance,autoDemo,{autoDemo=it},risk,marketFresh,{
                     val s=signal
-                    if(position==null&&s!=null&&s.side!="WAIT"&&marketUpdatedAtMillis>0L&&System.currentTimeMillis()-marketUpdatedAtMillis<=15000L){
+                    if(position==null&&s!=null&&s.side!="WAIT"&&marketFresh&&System.currentTimeMillis()-marketUpdatedAtMillis<=15000L){
                         val currentPrice=markets.firstOrNull{it.symbol==selected}?.price?:s.entry
                         val liveSignal=rebaseSignal(s,currentPrice)
                         val quoteRate=quoteToUsdtRate(selected,markets)
