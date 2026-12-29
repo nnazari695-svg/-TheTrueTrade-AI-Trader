@@ -46,6 +46,17 @@ class TradingMathTest {
     }
 
     @Test
+    fun rebaseKeepsStopAndTargetOnCorrectSidesForLongAndShort() {
+        val long = rebaseSignal(Signal("LONG", 80, 100.0, 20.0, 180.0, ""), 10.0)
+        assertEquals(10.0, long.entry, 0.000001)
+        assertTrue(long.stop > 0.0 && long.stop < long.entry && long.target > long.entry)
+
+        val short = rebaseSignal(Signal("SHORT", 80, 100.0, 180.0, 20.0, ""), 10.0)
+        assertEquals(10.0, short.entry, 0.000001)
+        assertTrue(short.stop > short.entry && short.target > 0.0 && short.target < short.entry)
+    }
+
+    @Test
     fun invalidConversionPreventsTradeSizing() {
         assertEquals(0.0, calculateDemoQuantity(1000.0, 1.0, 100.0, 90.0, 0.0), 0.0)
     }
