@@ -597,6 +597,7 @@ private fun quoteToUsdtRate(symbol:String,markets:List<Market>):Double{
     return 0.0
 }
 
+private fun formatCandleTime(seconds:Long):String=java.text.SimpleDateFormat("MM/dd HH:mm",Locale.getDefault()).format(java.util.Date(seconds*1000L))
 private fun formatPrice(v:Double)=String.format(Locale.US,"%,.0f",v)
 private fun formatDuration(ms:Long):String{
     val total=(ms/1000).coerceAtLeast(0L);val h=total/3600;val m=(total%3600)/60;val sec=total%60
