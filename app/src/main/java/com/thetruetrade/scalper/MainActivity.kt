@@ -81,6 +81,7 @@ private fun TradeMohammadApp(){
     var balance by remember{mutableDoubleStateOf(prefs.getString("demo_balance","1000.0")?.toDoubleOrNull()?:1000.0)}
     var position by remember{mutableStateOf(loadPosition(prefs.getString("open_position",null)))}
     var history by remember{mutableStateOf(loadHistory(prefs.getString("trade_history",null)))}
+    var lastAutoSignalKey by remember{mutableStateOf(prefs.getString("last_auto_signal_key","")?:"")}
     var voiceOn by remember{mutableStateOf(prefs.getBoolean("voice_on",true))}
     var speechRate by remember{mutableFloatStateOf(prefs.getFloat("speech_rate",1f))}
     val tts=remember{mutableStateOf<TextToSpeech?>(null)}
@@ -144,11 +145,17 @@ private fun TradeMohammadApp(){
             if(raw!=null){
                 val learned=if(learner.samples>=8) raw.copy(score=(raw.score*0.65+aiProbability*100.0*0.35).toInt().coerceIn(0,100),reason=raw.reason+" • احتمال موفقیت مدل یادگیرنده "+String.format(Locale.US,"%.0f%%",aiProbability*100)) else raw
                 signal=learned
-                if(latestAuto&&latestPosition==null&&learned.side!="WAIT"&&learned.score>=72){
-                    val cashRisk=latestBalance*latestRisk.toDouble()/100.0
-                    val qty=cashRisk/abs(learned.entry-learned.stop).coerceAtLeast(learned.entry*0.0005)
-                    position=DemoPosition(selected,learned.side,learned.entry,learned.stop,learned.target,qty,features)
-                    speak("معامله دمو "+learned.side+" روی "+selected+" باز شد.")
+                val candleKey=selected+":"+learned.side+":"+(sets.third.lastOrNull()?.time?:0L)
+                if(latestAuto&&latestPosition==null&&learned.side!="WAIT"&&learned.score>=72&&candleKey!=lastAutoSignalKey){
+                    val quoteRate=quoteToUsdtRate(selected,markets)
+                    if(quoteRate>0.0){
+                        val cashRisk=latestBalance*latestRisk.toDouble()/100.0*quoteRate
+                        val qty=cashRisk/abs(learned.entry-learned.stop).coerceAtLeast(learned.entry*0.0005)
+                        position=DemoPosition(selected,learned.side,learned.entry,learned.stop,learned.target,qty,features)
+                        lastAutoSignalKey=candleKey
+                        prefs.edit().putString("last_auto_signal_key",candleKey).apply()
+                        speak("معامله دمو "+learned.side+" روی "+selected+" باز شد.")
+                    }
                 }
             }
             delay(45000)
@@ -160,7 +167,9 @@ private fun TradeMohammadApp(){
         val stopHit=if(open.side=="LONG")live<=open.stop else live>=open.stop
         val targetHit=if(open.side=="LONG")live>=open.target else live<=open.target
         if(stopHit||targetHit){
-            val pnl=if(open.side=="LONG")(live-open.entry)*open.quantity else(open.entry-live)*open.quantity
+            val pnlQuote=if(open.side=="LONG")(live-open.entry)*open.quantity else(open.entry-live)*open.quantity
+            val quoteRate=quoteToUsdtRate(open.symbol,markets)
+            val pnl=if(quoteRate>0.0)pnlQuote/quoteRate else 0.0
             balance+=pnl
             if(open.features.isNotEmpty())learner.learn(open.features,pnl>0.0)
             history=listOf(ClosedTrade(open.symbol,open.side,open.entry,live,pnl))+history
@@ -185,8 +194,9 @@ private fun TradeMohammadApp(){
                 0->ChartScreen(markets,selected,{selected=it},timeframe,{timeframe=it},candles,signal,position,balance,autoDemo,{autoDemo=it},risk,{
                     val s=signal
                     if(position==null&&s!=null&&s.side!="WAIT"){
-                        val qty=(balance*risk.toDouble()/100.0)/abs(s.entry-s.stop).coerceAtLeast(s.entry*0.0005)
-                        position=DemoPosition(selected,s.side,s.entry,s.stop,s.target,qty,learningFeatures)
+                        val quoteRate=quoteToUsdtRate(selected,markets)
+                        val qty=if(quoteRate>0.0)(balance*risk.toDouble()/100.0*quoteRate)/abs(s.entry-s.stop).coerceAtLeast(s.entry*0.0005) else 0.0
+                        if(qty>0.0)position=DemoPosition(selected,s.side,s.entry,s.stop,s.target,qty,learningFeatures)
                         speak("معامله دمو با دستور شما باز شد.")
                     }
                 })
@@ -437,18 +447,50 @@ private fun httpGet(address:String):String{
 
 private fun analyze(one:List<Candle>,five:List<Candle>,fifteen:List<Candle>):Signal?{
     if(one.size<30||five.size<30||fifteen.size<30)return null
-    val dirs=listOf(one,five,fifteen).map{cs->val close=cs.map{it.close};val fast=ema(close,9);val slow=ema(close,21);when{close.last()>fast&&fast>slow->1;close.last()<fast&&fast<slow->-1;else->0}}
-    val r=rsi(one.map{it.close});val last=one.last();val prev=one[one.lastIndex-1]
+    // The 15-minute candle is the decision timeframe; 5m confirms direction.
+    // 1m is used only as a timing veto, never as the entry/stop price source.
+    val primary=fifteen
+    val closes15=primary.map{it.close}
+    val closes5=five.map{it.close}
+    val emaFast15=ema(closes15,9);val emaSlow15=ema(closes15,21)
+    val emaFast5=ema(closes5,9);val emaSlow5=ema(closes5,21)
+    val oneFast=ema(one.map{it.close},9);val oneSlow=ema(one.map{it.close},21)
+    val direction15=when{closes15.last()>emaFast15&&emaFast15>emaSlow15->1;closes15.last()<emaFast15&&emaFast15<emaSlow15->-1;else->0}
+    val direction5=when{closes5.last()>emaFast5&&emaFast5>emaSlow5->1;closes5.last()<emaFast5&&emaFast5<emaSlow5->-1;else->0}
+    val direction1=when{one.last().close>oneFast&&oneFast>oneSlow->1;one.last().close<oneFast&&oneFast<oneSlow->-1;else->0}
+    val r=rsi(closes15)
+    val last=primary.last();val prev=primary[primary.lastIndex-1]
     val bull=last.close>last.open&&prev.close<prev.open&&last.close>=prev.open&&last.open<=prev.close
     val bear=last.close<last.open&&prev.close>prev.open&&last.close<=prev.open&&last.open>=prev.close
-    val up=dirs.count{it>0};val down=dirs.count{it<0}
-    val side=when{up>=2&&r in 48.0..69.0->"LONG";down>=2&&r in 31.0..52.0->"SHORT";else->"WAIT"}
-    val score=when(side){"LONG"->52+up*10+if(bull)8 else 0;"SHORT"->52+down*10+if(bear)8 else 0;else->40+max(up,down)*5}.coerceIn(0,95)
-    val entry=last.close;val atr=one.takeLast(14).map{it.high-it.low}.average().coerceAtLeast(entry*0.001);val d=atr*1.5
-    val stop=if(side=="SHORT")entry+d else entry-d;val target=if(side=="SHORT")entry-d*2 else entry+d*2
-    val reason="روند ۱/۵/۱۵ دقیقه: "+dirs.joinToString("/")+" • RSI "+String.format(Locale.US,"%.1f",r)+" • "+(if(bull)"پوشای صعودی" else if(bear)"پوشای نزولی" else "EMA و RSI")
+    val side=when{
+        direction15==1&&direction5==1&&direction1>=0&&r in 48.0..69.0->"LONG"
+        direction15==-1&&direction5==-1&&direction1<=0&&r in 31.0..52.0->"SHORT"
+        else->"WAIT"
+    }
+    val score=when(side){
+        "LONG"->(65+if(bull)8 else 0+if(direction1==1)5 else 0).coerceIn(0,95)
+        "SHORT"->(65+if(bear)8 else 0+if(direction1==-1)5 else 0).coerceIn(0,95)
+        else->40
+    }
+    val entry=last.close
+    val ranges=primary.takeLast(14).map{c->max(c.high-c.low,max(abs(c.high-(primary.getOrNull(primary.indexOf(c)-1)?.close?:c.close)),abs(c.low-(primary.getOrNull(primary.indexOf(c)-1)?.close?:c.close))))}
+    val atr=ranges.average().coerceAtLeast(entry*0.001)
+    val distance=atr*1.5
+    val stop=if(side=="SHORT")entry+distance else entry-distance
+    val target=if(side=="SHORT")entry-distance*2 else entry+distance*2
+    val reason="مبنای ورود: کندل ۱۵ دقیقه • تأیید ۵ دقیقه • فیلتر ۱ دقیقه: "+direction1+" • RSI(15m) "+String.format(Locale.US,"%.1f",r)+" • "+(if(bull)"پوشای صعودی" else if(bear)"پوشای نزولی" else "EMA")
     return Signal(side,score,entry,stop,target,reason)
 }
 private fun ema(values:List<Double>,period:Int):Double{val k=2.0/(period+1.0);var x=values.take(period).average();values.drop(period).forEach{x=(it-x)*k+x};return x}
 private fun rsi(values:List<Double>):Double{val d=values.zipWithNext{a,b->b-a}.takeLast(14);val gains=d.filter{it>0}.sum()/14.0;val losses=-d.filter{it<0}.sum()/14.0;if(losses==0.0)return 100.0;val rs=gains/losses;return 100.0-100.0/(1.0+rs)}
+private fun quoteToUsdtRate(symbol:String,markets:List<Market>):Double{
+    // Nobitex IRT markets are quoted in tomans/rials depending on the API's
+    // market convention. Convert the demo USDT risk budget using USDTIRT.
+    if(symbol.endsWith("IRT",ignoreCase=true)){
+        return markets.firstOrNull{it.symbol.equals("USDTIRT",true)}?.price?.takeIf{it>0.0}?:0.0
+    }
+    if(symbol.endsWith("USDT",ignoreCase=true))return 1.0
+    return 0.0
+}
+
 private fun formatPrice(v:Double)=String.format(Locale.US,"%,.0f",v)
