@@ -52,7 +52,7 @@ private val White = Color(0xFFE6E9EF)
 data class Market(val symbol:String,val label:String,val price:Double,val change:Double,val volume:Double)
 data class Candle(val time:Long,val open:Double,val high:Double,val low:Double,val close:Double,val volume:Double)
 data class Signal(val side:String,val score:Int,val entry:Double,val stop:Double,val target:Double,val reason:String)
-data class ScanPick(val symbol:String,val price:Double,val change:Double,val signal:Signal,val candleTime:Long)
+data class ScanPick(val symbol:String,val price:Double,val change:Double,val signal:Signal,val candleTime:Long,val features:List<Double>)
 data class DemoPosition(val symbol:String,val side:String,val entry:Double,val stop:Double,val target:Double,val quantity:Double,val features:List<Double> = emptyList(),val openedAtMillis:Long = System.currentTimeMillis())
 data class ClosedTrade(val symbol:String,val side:String,val entry:Double,val exit:Double,val pnl:Double,val closedAtMillis:Long = System.currentTimeMillis(),val durationMillis:Long = 0L,val feeUsdt:Double = 0.0)
 
@@ -140,7 +140,7 @@ private fun TradeMohammadApp(){
                     val five=fetchCandles(m.symbol,"5")
                     val fifteen=fetchCandles(m.symbol,"15")
                     val s=analyze(one,five,fifteen)
-                    if(s!=null&&s.side!="WAIT"&&s.score>=70)out.add(ScanPick(m.symbol,m.price,m.change,s,fifteen.lastOrNull()?.time?:0L))
+                    if(s!=null&&s.side!="WAIT"&&s.score>=70)out.add(ScanPick(m.symbol,m.price,m.change,s,fifteen.lastOrNull()?.time?:0L,AdaptiveLearningEngine.extract(one,five,fifteen)))
                 }
                 out.sortedByDescending{it.signal.score}
             }
@@ -155,7 +155,7 @@ private fun TradeMohammadApp(){
                         val cashRisk=latestBalance*latestRisk.toDouble()/100.0*quoteRate
                         val qty=cashRisk/abs(pick.signal.entry-pick.signal.stop).coerceAtLeast(pick.signal.entry*0.0005)
                         if(qty>0.0){
-                            position=DemoPosition(pick.symbol,pick.signal.side,pick.signal.entry,pick.signal.stop,pick.signal.target,qty)
+                            position=DemoPosition(pick.symbol,pick.signal.side,pick.signal.entry,pick.signal.stop,pick.signal.target,qty,pick.features)
                             lastAutoSignalKey=candleKey
                             prefs.edit().putString("last_auto_signal_key",candleKey).apply()
                             speak("فرصت بازار پیدا شد. معامله دمو "+pick.signal.side+" روی "+pick.symbol+" باز شد.")
