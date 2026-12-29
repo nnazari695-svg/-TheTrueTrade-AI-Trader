@@ -235,7 +235,7 @@ private fun TradeMohammadApp(){
                 val stop=if(open.side=="LONG")c.low<=open.stop else c.high>=open.target
                 if(stop)open.stop else open.target
             }
-            val exitPrice=when{stopNow->open.stop;targetNow->open.target;else->candleExit}
+            val exitPrice=candleExit?:when{stopNow->open.stop;targetNow->open.target;else->null}
             if(exitPrice!=null){
                 val pnlQuote=if(open.side=="LONG")(exitPrice-open.entry)*open.quantity else(open.entry-exitPrice)*open.quantity
                 val quoteRate=quoteToUsdtRate(open.symbol,marketSnapshot)
@@ -596,7 +596,7 @@ private fun analyze(one:List<Candle>,five:List<Candle>,fifteen:List<Candle>):Sig
     return Signal(side,score,entry,stop,target,reason)
 }
 private fun ema(values:List<Double>,period:Int):Double{val k=2.0/(period+1.0);var x=values.take(period).average();values.drop(period).forEach{x=(it-x)*k+x};return x}
-private fun rsi(values:List<Double>):Double{
+internal fun rsi(values:List<Double>):Double{
     val d=values.zipWithNext{a,b->b-a}.takeLast(14)
     val gains=d.filter{it>0}.sum()/14.0
     val losses=-d.filter{it<0}.sum()/14.0
@@ -633,13 +633,17 @@ private fun formatPrice(v:Double):String{
 }
 private fun rebaseSignal(signal:Signal,currentPrice:Double):Signal{
     if(!currentPrice.isFinite()||currentPrice<=0.0)return signal
-    val stopDistance=abs(signal.entry-signal.stop)
-    val targetDistance=abs(signal.target-signal.entry)
+    val originalStopDistance=abs(signal.entry-signal.stop)
+    val originalTargetDistance=abs(signal.target-signal.entry)
+    val largestDistance=max(originalStopDistance,originalTargetDistance)
+    val scale=if(largestDistance>currentPrice*0.5)currentPrice*0.5/largestDistance else 1.0
+    val stopDistance=originalStopDistance*scale
+    val targetDistance=originalTargetDistance*scale
     val stop=if(signal.side=="SHORT")currentPrice+stopDistance else currentPrice-stopDistance
     val target=if(signal.side=="SHORT")currentPrice-targetDistance else currentPrice+targetDistance
     return signal.copy(entry=currentPrice,stop=stop,target=target)
 }
-private fun calculateDemoQuantity(balanceUsdt:Double,riskPercent:Double,entry:Double,stop:Double,quoteToUsdt:Double):Double{
+internal fun calculateDemoQuantity(balanceUsdt:Double,riskPercent:Double,entry:Double,stop:Double,quoteToUsdt:Double):Double{
     if(!balanceUsdt.isFinite()||!riskPercent.isFinite()||!entry.isFinite()||!stop.isFinite()||!quoteToUsdt.isFinite())return 0.0
     if(balanceUsdt<=0.0||riskPercent<=0.0||entry<=0.0||quoteToUsdt<=0.0)return 0.0
     val equityQuote=balanceUsdt*quoteToUsdt
