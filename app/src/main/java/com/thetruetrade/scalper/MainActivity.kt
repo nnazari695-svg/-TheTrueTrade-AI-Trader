@@ -140,7 +140,7 @@ private fun TradeMohammadApp(){
                     val five=fetchCandles(m.symbol,"5")
                     val fifteen=fetchCandles(m.symbol,"15")
                     val s=analyze(one,five,fifteen)
-                    if(s!=null&&s.side!="WAIT"&&s.score>=70)out.add(ScanPick(m.symbol,m.price,m.change,s,fifteen.lastOrNull()?.time?:0L,AdaptiveLearningEngine.extract(one,five,fifteen)))
+                    if(s!=null&&s.side!="WAIT"&&s.score>=70)out.add(ScanPick(m.symbol,m.price,m.change,s,fifteen.lastOrNull()?.time?:0L,AdaptiveLearningEngine.extract(one,five,fifteen,s.side)))
                 }
                 out.sortedByDescending{it.signal.score}
             }
@@ -182,7 +182,7 @@ private fun TradeMohammadApp(){
                 Triple(a.await(),b.await(),c.await())
             }
             val raw=analyze(sets.first,sets.second,sets.third)
-            val features=AdaptiveLearningEngine.extract(sets.first,sets.second,sets.third)
+            val features=AdaptiveLearningEngine.extract(sets.first,sets.second,sets.third,raw?.side?:"LONG")
             if(features.isNotEmpty()){
                 learningFeatures=features
                 aiProbability=learner.probability(features)
