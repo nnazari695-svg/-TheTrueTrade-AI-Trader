@@ -8,6 +8,12 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import io.github.centrifugal.centrifuge.Client
+import io.github.centrifugal.centrifuge.EventListener
+import io.github.centrifugal.centrifuge.Options
+import io.github.centrifugal.centrifuge.Subscription
+import io.github.centrifugal.centrifuge.SubscriptionEventListener
+import io.github.centrifugal.centrifuge.SubscriptionOptions
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -18,6 +24,12 @@ import org.json.JSONObject
 class MarketMonitorService : Service() {
     @Volatile private var running = false
     private var worker: Thread? = null
+    @Volatile private var realtimeClient: Client? = null
+    @Volatile private var realtimeSymbol: String = ""
+    @Volatile private var realtimePrice: Double = 0.0
+    @Volatile private var realtimePriceAt: Long = 0L
+    private val candleLock = Any()
+    private val realtimeCandles = mutableListOf<Candle>()
 
     override fun onCreate() {
         super.onCreate()
@@ -81,6 +93,7 @@ class MarketMonitorService : Service() {
                     break
                 }
                 val position = parsedPosition
+                ensureRealtime(position.symbol)
                 val now = System.currentTimeMillis()
                 if (now - lastMarketFetch >= 10000L) {
                     val received = fetchMarkets()
@@ -90,17 +103,22 @@ class MarketMonitorService : Service() {
                     }
                     lastMarketFetch = now
                 }
-                if (now - lastCandleFetch >= 15000L) {
+                if (now - lastCandleFetch >= 60000L || latestCandles.isEmpty()) {
                     val openedSecond = position.openedAtMillis / 1000L
                     val nowSecond = now / 1000L
                     val firstFullMinute = ((openedSecond + 59L) / 60L) * 60L
-                    latestCandles = fetchCandles(position.symbol, "1")
+                    val restCandles = fetchCandles(position.symbol, "1")
                         .filter { it.time >= firstFullMinute && it.time + 60L <= nowSecond }
+                    latestCandles = mergeCandles(latestCandles, restCandles)
                     lastCandleFetch = System.currentTimeMillis()
                 }
-                if (latestMarketFetch > 0L && System.currentTimeMillis() - latestMarketFetch <= 30000L) {
-                    val live = latestMarkets.firstOrNull { it.symbol == position.symbol }?.price
-                    val exit = resolveDemoExitPrice(position, live, true, latestCandles)
+                val wsCandles = synchronized(candleLock) { realtimeCandles.toList() }
+                if (wsCandles.isNotEmpty()) latestCandles = mergeCandles(latestCandles, wsCandles)
+                val wsFresh = realtimePriceAt > 0L && System.currentTimeMillis() - realtimePriceAt <= 20000L
+                val restFresh = latestMarketFetch > 0L && System.currentTimeMillis() - latestMarketFetch <= 30000L
+                if (wsFresh || restFresh) {
+                    val live = if (wsFresh) realtimePrice else latestMarkets.firstOrNull { it.symbol == position.symbol }?.price
+                    val exit = resolveDemoExitPrice(position, live, wsFresh || restFresh, latestCandles)
                     if (exit != null) {
                         val quoteRate = quoteToUsdtRate(position.symbol, latestMarkets)
                         if (quoteRate > 0.0) {
@@ -148,6 +166,73 @@ class MarketMonitorService : Service() {
         }
     }
 
+    private fun ensureRealtime(symbol: String) {
+        if (realtimeSymbol == symbol && realtimeClient != null) return
+        closeRealtime()
+        realtimeSymbol = symbol
+        realtimePrice = 0.0
+        realtimePriceAt = 0L
+        synchronized(candleLock) { realtimeCandles.clear() }
+        try {
+            val options = Options().apply { setName("Trade Mohammad Android") }
+            val client = Client("wss://ws.nobitex.ir/connection/websocket", options, object : EventListener() {})
+            val candleSub = client.newSubscription(
+                "public:candle-$symbol-1", SubscriptionOptions(), object : SubscriptionEventListener() {
+                    override fun onPublication(sub: Subscription, event: io.github.centrifugal.centrifuge.PublicationEvent) {
+                        try {
+                            val j = JSONObject(String(event.data, Charsets.UTF_8))
+                            val candle = Candle(
+                                j.getLong("t"), j.getDouble("o"), j.getDouble("h"),
+                                j.getDouble("l"), j.getDouble("c"), j.optDouble("v", 0.0)
+                            )
+                            if (candle.time > 0L && candle.open.isFinite() && candle.high.isFinite() &&
+                                candle.low.isFinite() && candle.close.isFinite() && candle.open > 0.0 &&
+                                candle.high >= maxOf(candle.open, candle.close) &&
+                                candle.low <= minOf(candle.open, candle.close)) {
+                                synchronized(candleLock) {
+                                    val index = realtimeCandles.indexOfFirst { it.time == candle.time }
+                                    if (index >= 0) realtimeCandles[index] = candle else realtimeCandles.add(candle)
+                                    realtimeCandles.sortBy { it.time }
+                                    while (realtimeCandles.size > 240) realtimeCandles.removeAt(0)
+                                }
+                            }
+                        } catch (_: Exception) { }
+                    }
+                }
+            )
+            val tickerSub = client.newSubscription(
+                "public:market-stats-$symbol", SubscriptionOptions(), object : SubscriptionEventListener() {
+                    override fun onPublication(sub: Subscription, event: io.github.centrifugal.centrifuge.PublicationEvent) {
+                        try {
+                            val j = JSONObject(String(event.data, Charsets.UTF_8))
+                            val price = j.optString("latest").toDoubleOrNull()
+                            if (price != null && price.isFinite() && price > 0.0) {
+                                realtimePrice = price
+                                realtimePriceAt = System.currentTimeMillis()
+                            }
+                        } catch (_: Exception) { }
+                    }
+                }
+            )
+            client.connect()
+            candleSub.subscribe()
+            tickerSub.subscribe()
+            realtimeClient = client
+        } catch (_: Exception) {
+            closeRealtime()
+        }
+    }
+
+    private fun closeRealtime() {
+        val old = realtimeClient
+        realtimeClient = null
+        realtimeSymbol = ""
+        if (old != null) try { old.close(1000L) } catch (_: Exception) { }
+    }
+
+    private fun mergeCandles(first: List<Candle>, second: List<Candle>): List<Candle> =
+        (first + second).distinctBy { it.time }.sortedBy { it.time }.takeLast(240)
+
     private fun parsePosition(raw: String): DemoPosition? = try {
         val j = JSONObject(raw)
         val a = j.optJSONArray("features") ?: JSONArray()
@@ -170,6 +255,7 @@ class MarketMonitorService : Service() {
 
     override fun onTimeout(startId: Int, fgsType: Int) {
         running = false
+        closeRealtime()
         worker?.interrupt()
         stopSelf(startId)
     }
