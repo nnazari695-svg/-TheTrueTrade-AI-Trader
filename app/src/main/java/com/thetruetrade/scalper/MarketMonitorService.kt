@@ -73,6 +73,7 @@ class MarketMonitorService : Service() {
     private fun monitorLoop() {
         val prefs = getSharedPreferences("trade_mohammad_v2", MODE_PRIVATE)
         val learner = AdaptiveLearningEngine(this)
+        var missingPositionChecks = 0
         var lastMarketFetch = 0L
         var lastCandleFetch = 0L
         var latestMarkets = emptyList<Market>()
@@ -84,9 +85,14 @@ class MarketMonitorService : Service() {
                 val raw = prefs.getString("open_position", null)
                 if (raw.isNullOrBlank()) {
                     // Allow the Activity's preference write to land immediately after service start.
+                    if (++missingPositionChecks > 10) {
+                        stopSelf()
+                        break
+                    }
                     Thread.sleep(500L)
                     continue
                 }
+                missingPositionChecks = 0
                 val parsedPosition = parsePosition(raw)
                 if (parsedPosition == null) {
                     prefs.edit().remove("open_position").apply()
