@@ -93,6 +93,8 @@ private fun TradeMohammadApp(){
     val latestRisk by rememberUpdatedState(risk)
     val latestBalance by rememberUpdatedState(balance)
     val latestSignalKey by rememberUpdatedState(lastAutoSignalKey)
+    val latestSelected by rememberUpdatedState(selected)
+    val latestTimeframe by rememberUpdatedState(timeframe)
 
     DisposableEffect(context){
         val engine=TextToSpeech(context){status->if(status==TextToSpeech.SUCCESS){try{tts.value?.language=Locale("fa","IR")}catch(_:Exception){}}}
@@ -131,7 +133,7 @@ private fun TradeMohammadApp(){
         while(isActive){
             val currentMarkets=latestMarkets
             if(currentMarkets.isEmpty()){delay(5000);continue}
-            val candidates=currentMarkets.filter{!it.symbol.equals("USDTIRT",true)}
+            val candidates=currentMarkets.filter{!it.symbol.equals("USDTIRT",true)&&marketVolumeUsdt(it,currentMarkets)>0.0}
                 .sortedByDescending{marketVolumeUsdt(it,currentMarkets)}.take(5)
             val found=withContext(Dispatchers.IO){
                 val out=mutableListOf<ScanPick>()
@@ -152,8 +154,7 @@ private fun TradeMohammadApp(){
                 if(candleKey!=latestSignalKey){
                     val quoteRate=quoteToUsdtRate(pick.symbol,currentMarkets)
                     if(quoteRate>0.0){
-                        val cashRisk=latestBalance*latestRisk.toDouble()/100.0*quoteRate
-                        val qty=cashRisk/abs(pick.signal.entry-pick.signal.stop).coerceAtLeast(pick.signal.entry*0.0005)
+                        val qty=calculateDemoQuantity(latestBalance,latestRisk.toDouble(),pick.signal.entry,pick.signal.stop,quoteRate)
                         if(qty>0.0){
                             position=DemoPosition(pick.symbol,pick.signal.side,pick.signal.entry,pick.signal.stop,pick.signal.target,qty,pick.features)
                             lastAutoSignalKey=candleKey
@@ -167,73 +168,77 @@ private fun TradeMohammadApp(){
         }
     }
     LaunchedEffect(selected,timeframe){
+        val requestedSymbol=selected
+        val requestedTimeframe=timeframe
+        candles=emptyList()
         while(isActive){
-            val data=withContext(Dispatchers.IO){fetchCandles(selected,timeframe)}
-            if(data.isNotEmpty())candles=data
+            val data=withContext(Dispatchers.IO){fetchCandles(requestedSymbol,requestedTimeframe)}
+            if(latestSelected==requestedSymbol&&latestTimeframe==requestedTimeframe)candles=data
             delay(15000)
         }
     }
     LaunchedEffect(selected){
+        val requestedSymbol=selected
+        signal=null
+        learningFeatures=emptyList()
+        aiProbability=0.5
         while(isActive){
             val sets=withContext(Dispatchers.IO){
-                val a=async{fetchCandles(selected,"1")}
-                val b=async{fetchCandles(selected,"5")}
-                val c=async{fetchCandles(selected,"15")}
+                val a=async{fetchCandles(requestedSymbol,"1")}
+                val b=async{fetchCandles(requestedSymbol,"5")}
+                val c=async{fetchCandles(requestedSymbol,"15")}
                 Triple(a.await(),b.await(),c.await())
             }
-            val raw=analyze(sets.first,sets.second,sets.third)
-            val features=AdaptiveLearningEngine.extract(sets.first,sets.second,sets.third,raw?.side?:"LONG")
-            if(features.isNotEmpty()){
+            if(latestSelected==requestedSymbol){
+                val raw=analyze(sets.first,sets.second,sets.third)
+                val features=AdaptiveLearningEngine.extract(sets.first,sets.second,sets.third,raw?.side?:"LONG")
                 learningFeatures=features
-                aiProbability=learner.probability(features)
-            }
-            if(raw!=null){
-                val learned=if(learner.samples>=8) raw.copy(score=(raw.score*0.65+aiProbability*100.0*0.35).toInt().coerceIn(0,100),reason=raw.reason+" • احتمال موفقیت مدل یادگیرنده "+String.format(Locale.US,"%.0f%%",aiProbability*100)) else raw
-                signal=learned
-
+                aiProbability=if(features.isNotEmpty())learner.probability(features) else 0.5
+                signal=if(raw==null)null else if(learner.samples>=8) raw.copy(
+                    score=(raw.score*0.65+aiProbability*100.0*0.35).toInt().coerceIn(0,100),
+                    reason=raw.reason+" • احتمال موفقیت مدل یادگیرنده "+String.format(Locale.US,"%.0f%%",aiProbability*100)
+                ) else raw
             }
             delay(45000)
         }
     }
-    LaunchedEffect(markets,position){
+    LaunchedEffect(position?.symbol,position?.openedAtMillis){
         val open=position?:return@LaunchedEffect
-        val live=markets.firstOrNull{it.symbol==open.symbol}?.price?:return@LaunchedEffect
-        // Check recent 1m candle extremes as well as the sampled ticker so a brief
-        // stop/target touch between five-second ticker refreshes is less likely missed.
-        val openedSecond=open.openedAtMillis/1000L
-        val nowSecond=System.currentTimeMillis()/1000L
-        // Ignore the entry minute (its earlier high/low may predate the trade)
-        // and inspect only fully closed 1m bars after entry.
-        val firstFullMinute=((openedSecond+59L)/60L)*60L
-        val recent=withContext(Dispatchers.IO){fetchCandles(open.symbol,"1").filter{it.time>=firstFullMinute&&it.time+60L<=nowSecond}}
-        val stopNow=if(open.side=="LONG")live<=open.stop else live>=open.stop
-        val targetNow=if(open.side=="LONG")live>=open.target else live<=open.target
-        // Use the earliest post-entry candle that touched either level. If both
-        // were touched within that same candle, resolve conservatively at the stop.
-        val firstTouched=recent.firstOrNull{c->
-            if(open.side=="LONG")c.low<=open.stop||c.high>=open.target
-            else c.high>=open.stop||c.low<=open.target
-        }
-        val candleExit=firstTouched?.let{c->
-            val stop=if(open.side=="LONG")c.low<=open.stop else c.high>=open.stop
-            if(stop)open.stop else open.target
-        }
-        val exitPrice=when{
-            stopNow->open.stop
-            targetNow->open.target
-            else->candleExit
-        }
-        if(exitPrice!=null){
-            val pnlQuote=if(open.side=="LONG")(exitPrice-open.entry)*open.quantity else(open.entry-exitPrice)*open.quantity
-            val quoteRate=quoteToUsdtRate(open.symbol,markets)
-            if(quoteRate<=0.0)return@LaunchedEffect
-            val pnl=pnlQuote/quoteRate
-            balance+=pnl
-            if(open.features.isNotEmpty())learner.learn(open.features,pnl>0.0)
-            val closedAt=System.currentTimeMillis()
-            history=listOf(ClosedTrade(open.symbol,open.side,open.entry,exitPrice,pnl,closedAt,(closedAt-open.openedAtMillis).coerceAtLeast(0L),0.0))+history
-            position=null
-            speak(if(pnl>=0)"معامله دمو با سود بسته شد." else "معامله دمو با ضرر بسته شد.")
+        while(isActive){
+            if(latestPosition?.openedAtMillis!=open.openedAtMillis)break
+            val marketSnapshot=latestMarkets
+            val live=marketSnapshot.firstOrNull{it.symbol==open.symbol}?.price
+            if(live==null){delay(5000);continue}
+            val openedSecond=open.openedAtMillis/1000L
+            val nowSecond=System.currentTimeMillis()/1000L
+            val firstFullMinute=((openedSecond+59L)/60L)*60L
+            val recent=withContext(Dispatchers.IO){fetchCandles(open.symbol,"1").filter{it.time>=firstFullMinute&&it.time+60L<=nowSecond}}
+            if(latestPosition?.openedAtMillis!=open.openedAtMillis)break
+            val stopNow=if(open.side=="LONG")live<=open.stop else live>=open.stop
+            val targetNow=if(open.side=="LONG")live>=open.target else live<=open.target
+            val firstTouched=recent.firstOrNull{c->
+                if(open.side=="LONG")c.low<=open.stop||c.high>=open.target
+                else c.high>=open.stop||c.low<=open.target
+            }
+            val candleExit=firstTouched?.let{c->
+                val stop=if(open.side=="LONG")c.low<=open.stop else c.high>=open.target
+                if(stop)open.stop else open.target
+            }
+            val exitPrice=when{stopNow->open.stop;targetNow->open.target;else->candleExit}
+            if(exitPrice!=null){
+                val pnlQuote=if(open.side=="LONG")(exitPrice-open.entry)*open.quantity else(open.entry-exitPrice)*open.quantity
+                val quoteRate=quoteToUsdtRate(open.symbol,marketSnapshot)
+                if(quoteRate>0.0){
+                    val pnl=pnlQuote/quoteRate
+                    balance+=pnl
+                    if(open.features.isNotEmpty())learner.learn(open.features,pnl>0.0)
+                    val closedAt=System.currentTimeMillis()
+                    history=listOf(ClosedTrade(open.symbol,open.side,open.entry,exitPrice,pnl,closedAt,(closedAt-open.openedAtMillis).coerceAtLeast(0L),0.0))+history
+                    position=null
+                    speak(if(pnl>=0)"معامله دمو با سود بسته شد." else "معامله دمو با ضرر بسته شد.")
+                }
+            }
+            delay(10000)
         }
     }
 
@@ -250,16 +255,16 @@ private fun TradeMohammadApp(){
                 }
             }
             when(tab){
-                0->ChartScreen(markets,selected,{selected=it},timeframe,{timeframe=it},candles,signal,position,balance,autoDemo,{autoDemo=it},risk,{
+                0->ChartScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},timeframe,{timeframe=it},candles,signal,position,balance,autoDemo,{autoDemo=it},risk,{
                     val s=signal
                     if(position==null&&s!=null&&s.side!="WAIT"){
                         val quoteRate=quoteToUsdtRate(selected,markets)
-                        val qty=if(quoteRate>0.0)(balance*risk.toDouble()/100.0*quoteRate)/abs(s.entry-s.stop).coerceAtLeast(s.entry*0.0005) else 0.0
+                        val qty=calculateDemoQuantity(balance,risk.toDouble(),s.entry,s.stop,quoteRate)
                         if(qty>0.0)position=DemoPosition(selected,s.side,s.entry,s.stop,s.target,qty,learningFeatures)
                         speak("معامله دمو با دستور شما باز شد.")
                     }
                 })
-                1->MarketsScreen(markets,selected,{selected=it},scanResults)
+                1->MarketsScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},scanResults)
                 2->AnalysisScreen(selected,signal,candles,timeframe,{timeframe=it},{speak(it)})
                 3->ReportsScreen(balance,history,position)
                 else->SettingsScreen(owner,risk,{risk=it},autoDemo,{autoDemo=it},voiceOn,{voiceOn=it},speechRate,{speechRate=it},{speak(it)},learner.samples,if(learner.samples>0)learner.wins.toDouble()/learner.samples else 0.0)
@@ -508,7 +513,7 @@ private fun fetchMarkets():List<Market>{
             val price=item.optString("latest").toDoubleOrNull()?:item.optString("mark").toDoubleOrNull()?:continue
             out.add(Market(symbol,key.uppercase(Locale.ROOT),price,item.optString("dayChange").toDoubleOrNull()?:0.0,item.optString("volumeDst").toDoubleOrNull()?:0.0))
         }
-        out.sortedByDescending{it.volume}
+        out.sortedByDescending{marketVolumeUsdt(it,out)}
     }catch(_:Exception){emptyList()}
 }
 
@@ -549,7 +554,7 @@ private fun analyze(one:List<Candle>,five:List<Candle>,fifteen:List<Candle>):Sig
     val direction5=when{closes5.last()>emaFast5&&emaFast5>emaSlow5->1;closes5.last()<emaFast5&&emaFast5<emaSlow5->-1;else->0}
     val direction1=when{oneClosed.last().close>oneFast&&oneFast>oneSlow->1;oneClosed.last().close<oneFast&&oneFast<oneSlow->-1;else->0}
     val r=rsi(closes15)
-    val last=primary[primary.lastIndex-1];val prev=primary[primary.lastIndex-2]
+    val last=primary.last();val prev=primary[primary.lastIndex-1]
     val bull=last.close>last.open&&prev.close<prev.open&&last.close>=prev.open&&last.open<=prev.close
     val bear=last.close<last.open&&prev.close>prev.open&&last.close<=prev.open&&last.open>=prev.close
     val side=when{
@@ -576,7 +581,16 @@ private fun analyze(one:List<Candle>,five:List<Candle>,fifteen:List<Candle>):Sig
     return Signal(side,score,entry,stop,target,reason)
 }
 private fun ema(values:List<Double>,period:Int):Double{val k=2.0/(period+1.0);var x=values.take(period).average();values.drop(period).forEach{x=(it-x)*k+x};return x}
-private fun rsi(values:List<Double>):Double{val d=values.zipWithNext{a,b->b-a}.takeLast(14);val gains=d.filter{it>0}.sum()/14.0;val losses=-d.filter{it<0}.sum()/14.0;if(losses==0.0)return 100.0;val rs=gains/losses;return 100.0-100.0/(1.0+rs)}
+private fun rsi(values:List<Double>):Double{
+    val d=values.zipWithNext{a,b->b-a}.takeLast(14)
+    val gains=d.filter{it>0}.sum()/14.0
+    val losses=-d.filter{it<0}.sum()/14.0
+    if(gains<=1e-12&&losses<=1e-12)return 50.0
+    if(losses<=1e-12)return 100.0
+    if(gains<=1e-12)return 0.0
+    val rs=gains/losses
+    return 100.0-100.0/(1.0+rs)
+}
 private fun marketVolumeUsdt(market:Market,markets:List<Market>):Double{
     if(market.symbol.endsWith("USDT",true))return market.volume.coerceAtLeast(0.0)
     if(market.symbol.endsWith("IRT",true)){
@@ -598,7 +612,20 @@ private fun quoteToUsdtRate(symbol:String,markets:List<Market>):Double{
 }
 
 private fun formatCandleTime(seconds:Long):String=java.text.SimpleDateFormat("MM/dd HH:mm",Locale.getDefault()).format(java.util.Date(seconds*1000L))
-private fun formatPrice(v:Double)=String.format(Locale.US,"%,.0f",v)
+private fun formatPrice(v:Double):String{
+    val decimals=when{v>=1_000_000.0->0;v>=100.0->2;v>=1.0->4;v>=0.01->6;else->8}
+    return String.format(Locale.US,"% ,."+decimals+"f",v).replace(" ","")
+}
+private fun calculateDemoQuantity(balanceUsdt:Double,riskPercent:Double,entry:Double,stop:Double,quoteToUsdt:Double):Double{
+    if(!balanceUsdt.isFinite()||!riskPercent.isFinite()||!entry.isFinite()||!stop.isFinite()||!quoteToUsdt.isFinite())return 0.0
+    if(balanceUsdt<=0.0||riskPercent<=0.0||entry<=0.0||quoteToUsdt<=0.0)return 0.0
+    val equityQuote=balanceUsdt*quoteToUsdt
+    val stopDistance=abs(entry-stop)
+    if(!equityQuote.isFinite()||!stopDistance.isFinite()||stopDistance<=0.0)return 0.0
+    val riskQuantity=(equityQuote*riskPercent/100.0)/stopDistance
+    val maxSpotQuantity=equityQuote/entry
+    return min(riskQuantity,maxSpotQuantity).takeIf{it.isFinite()&&it>0.0}?:0.0
+}
 private fun formatDuration(ms:Long):String{
     val total=(ms/1000).coerceAtLeast(0L);val h=total/3600;val m=(total%3600)/60;val sec=total%60
     return if(h>0)"${h}س ${m}د" else if(m>0)"${m}د ${sec}ث" else "${sec}ث"
