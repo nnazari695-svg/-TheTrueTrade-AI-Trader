@@ -52,7 +52,7 @@ private val White = Color(0xFFE6E9EF)
 data class Market(val symbol:String,val label:String,val price:Double,val change:Double,val volume:Double)
 data class Candle(val time:Long,val open:Double,val high:Double,val low:Double,val close:Double,val volume:Double)
 data class Signal(val side:String,val score:Int,val entry:Double,val stop:Double,val target:Double,val reason:String)
-data class DemoPosition(val symbol:String,val side:String,val entry:Double,val stop:Double,val target:Double,val quantity:Double)
+data class DemoPosition(val symbol:String,val side:String,val entry:Double,val stop:Double,val target:Double,val quantity:Double,val features:List<Double> = emptyList())
 data class ClosedTrade(val symbol:String,val side:String,val entry:Double,val exit:Double,val pnl:Double)
 
 class MainActivity:ComponentActivity(){
@@ -63,6 +63,9 @@ class MainActivity:ComponentActivity(){
 private fun TradeMohammadApp(){
     val context= LocalContext.current
     val prefs= remember{context.getSharedPreferences("trade_mohammad_v2",Context.MODE_PRIVATE)}
+    val learner=remember{AdaptiveLearningEngine(context)}
+    var learningFeatures by remember{mutableStateOf(emptyList<Double>())}
+    var aiProbability by remember{mutableDoubleStateOf(0.5)}
     var owner by remember{mutableStateOf(prefs.getString("owner","")?:"")}
     var nameDraft by remember{mutableStateOf("")}
     var askName by remember{mutableStateOf(owner.isBlank())}
@@ -122,14 +125,20 @@ private fun TradeMohammadApp(){
                 val c=async{fetchCandles(selected,"15")}
                 Triple(a.await(),b.await(),c.await())
             }
-            val fresh=analyze(sets.first,sets.second,sets.third)
-            if(fresh!=null){
-                signal=fresh
-                if(latestAuto&&latestPosition==null&&fresh.side!="WAIT"&&fresh.score>=72){
+            val raw=analyze(sets.first,sets.second,sets.third)
+            val features=AdaptiveLearningEngine.extract(sets.first,sets.second,sets.third)
+            if(features.isNotEmpty()){
+                learningFeatures=features
+                aiProbability=learner.probability(features)
+            }
+            if(raw!=null){
+                val learned=if(learner.samples>=8) raw.copy(score=(raw.score*0.65+aiProbability*100.0*0.35).toInt().coerceIn(0,100),reason=raw.reason+" • احتمال موفقیت مدل یادگیرنده "+String.format(Locale.US,"%.0f%%",aiProbability*100)) else raw
+                signal=learned
+                if(latestAuto&&latestPosition==null&&learned.side!="WAIT"&&learned.score>=72){
                     val cashRisk=latestBalance*latestRisk.toDouble()/100.0
-                    val qty=cashRisk/abs(fresh.entry-fresh.stop).coerceAtLeast(fresh.entry*0.0005)
-                    position=DemoPosition(selected,fresh.side,fresh.entry,fresh.stop,fresh.target,qty)
-                    speak("معامله دمو "+fresh.side+" روی "+selected+" باز شد.")
+                    val qty=cashRisk/abs(learned.entry-learned.stop).coerceAtLeast(learned.entry*0.0005)
+                    position=DemoPosition(selected,learned.side,learned.entry,learned.stop,learned.target,qty,features)
+                    speak("معامله دمو "+learned.side+" روی "+selected+" باز شد.")
                 }
             }
             delay(45000)
@@ -143,6 +152,7 @@ private fun TradeMohammadApp(){
         if(stopHit||targetHit){
             val pnl=if(open.side=="LONG")(live-open.entry)*open.quantity else(open.entry-live)*open.quantity
             balance+=pnl
+            if(open.features.isNotEmpty())learner.learn(open.features,pnl>0.0)
             history=listOf(ClosedTrade(open.symbol,open.side,open.entry,live,pnl))+history
             position=null
             speak(if(pnl>=0)"معامله دمو با سود بسته شد." else "معامله دمو با ضرر بسته شد.")
@@ -166,14 +176,14 @@ private fun TradeMohammadApp(){
                     val s=signal
                     if(position==null&&s!=null&&s.side!="WAIT"){
                         val qty=(balance*risk.toDouble()/100.0)/abs(s.entry-s.stop).coerceAtLeast(s.entry*0.0005)
-                        position=DemoPosition(selected,s.side,s.entry,s.stop,s.target,qty)
+                        position=DemoPosition(selected,s.side,s.entry,s.stop,s.target,qty,learningFeatures)
                         speak("معامله دمو با دستور شما باز شد.")
                     }
                 })
                 1->MarketsScreen(markets,selected,{selected=it})
                 2->AnalysisScreen(selected,signal,candles,timeframe,{timeframe=it},{speak(it)})
                 3->ReportsScreen(balance,history,position)
-                else->SettingsScreen(owner,risk,{risk=it},autoDemo,{autoDemo=it},voiceOn,{voiceOn=it},speechRate,{speechRate=it},{speak(it)})
+                else->SettingsScreen(owner,risk,{risk=it},autoDemo,{autoDemo=it},voiceOn,{voiceOn=it},speechRate,{speechRate=it},{speak(it)},learner.samples,if(learner.samples>0)learner.wins.toDouble()/learner.samples else 0.0)
             }
             NavigationBar(containerColor=Panel,contentColor=Gold,tonalElevation=0.dp){
                 val labels=listOf("نمودار","بازارها","تحلیل","گزارش","تنظیمات")
@@ -325,9 +335,14 @@ private fun ReportsScreen(balance:Double,history:List<ClosedTrade>,position:Demo
 }
 
 @Composable
-private fun SettingsScreen(owner:String,risk:Float,onRisk:(Float)->Unit,auto:Boolean,onAuto:(Boolean)->Unit,voice:Boolean,onVoice:(Boolean)->Unit,rate:Float,onRate:(Float)->Unit,speak:(String)->Unit){
+private fun SettingsScreen(owner:String,risk:Float,onRisk:(Float)->Unit,auto:Boolean,onAuto:(Boolean)->Unit,voice:Boolean,onVoice:(Boolean)->Unit,rate:Float,onRate:(Float)->Unit,speak:(String)->Unit,learningSamples:Int,learningWinRate:Double){
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text("تنظیمات",color=Gold,fontSize=19.sp,fontWeight=FontWeight.Bold);Text("نام صاحب برنامه: "+owner,color=White)
+        Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
+            Text("هوش مصنوعی یادگیرنده روی دستگاه",color=Gold,fontWeight=FontWeight.Bold)
+            Text("نمونه‌های آموزشی: "+learningSamples+" • نرخ برد ثبت‌شده: "+String.format(Locale.US,"%.1f%%",learningWinRate*100),color=White,fontSize=12.sp)
+            Text(if(learningSamples<8)"مدل پس از ثبت حداقل ۸ معامله بسته‌شده، در امتیازدهی سیگنال‌ها اثر می‌گذارد." else "مدل از نتیجه معاملات دمو برای به‌روزرسانی وزن‌های خود استفاده می‌کند.",color=Muted,fontSize=10.sp)
+        }}
         Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
             Text("ریسک هر معامله: "+String.format(Locale.US,"%.1f%%",risk),color=Gold);Slider(value=risk,onValueChange=onRisk,valueRange=0.25f..3f)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("معامله خودکار دمو",color=White);Switch(checked=auto,onCheckedChange=onAuto)}
