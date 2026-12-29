@@ -270,12 +270,11 @@ private fun TradeMohammadApp(){
                 val quoteRate=quoteToUsdtRate(open.symbol,marketSnapshot)
                 if(quoteRate>0.0&&System.currentTimeMillis()-latestMarketUpdate<=30000L){
                     // Apply adverse slippage to the exit fill, then charge both entry and exit fees.
-                    val slip=slippagePercent.toDouble()/100.0
-                    val modeledExit=if(open.side=="LONG")exitPrice*(1.0-slip) else exitPrice*(1.0+slip)
-                    val grossQuote=if(open.side=="LONG")(modeledExit-open.entry)*open.quantity else(open.entry-modeledExit)*open.quantity
-                    val grossPnl=grossQuote/quoteRate
-                    val feeUsdt=((open.entry*open.quantity+modeledExit*open.quantity)/quoteRate)*(feePercent.toDouble()/100.0)
-                    val netPnl=(grossPnl-feeUsdt).coerceAtLeast(-balance.coerceAtLeast(0.0))
+                    val settlement=calculateDemoSettlement(open,exitPrice,feePercent.toDouble(),slippagePercent.toDouble(),quoteRate)
+                    val modeledExit=settlement.exitPrice
+                    val grossPnl=settlement.grossPnlUsdt
+                    val feeUsdt=settlement.feeUsdt
+                    val netPnl=(settlement.netPnlUsdt).coerceAtLeast(-balance.coerceAtLeast(0.0))
                     balance+=netPnl
                     if(open.features.isNotEmpty())learner.learn(open.features,netPnl>0.0)
                     val closedAt=System.currentTimeMillis()
@@ -750,6 +749,20 @@ internal fun rebaseSignal(signal:Signal,currentPrice:Double):Signal{
     val target=if(signal.side=="SHORT")currentPrice-targetDistance else currentPrice+targetDistance
     return signal.copy(entry=currentPrice,stop=stop,target=target)
 }
+internal data class DemoSettlement(val exitPrice:Double,val grossPnlUsdt:Double,val feeUsdt:Double,val netPnlUsdt:Double)
+
+internal fun calculateDemoSettlement(position:DemoPosition,rawExitPrice:Double,feePercent:Double,slippagePercent:Double,quoteToUsdt:Double):DemoSettlement{
+    if(!rawExitPrice.isFinite()||rawExitPrice<=0.0||!feePercent.isFinite()||feePercent<0.0||
+        !slippagePercent.isFinite()||slippagePercent<0.0||!quoteToUsdt.isFinite()||quoteToUsdt<=0.0)
+        return DemoSettlement(rawExitPrice,0.0,0.0,0.0)
+    val slip=slippagePercent/100.0
+    val exit=if(position.side=="LONG")rawExitPrice*(1.0-slip) else rawExitPrice*(1.0+slip)
+    val grossQuote=if(position.side=="LONG")(exit-position.entry)*position.quantity else(position.entry-exit)*position.quantity
+    val gross=grossQuote/quoteToUsdt
+    val fees=((position.entry*position.quantity+exit*position.quantity)/quoteToUsdt)*(feePercent/100.0)
+    return DemoSettlement(exit,gross,fees,gross-fees)
+}
+
 internal fun calculateDemoQuantity(balanceUsdt:Double,riskPercent:Double,entry:Double,stop:Double,quoteToUsdt:Double):Double{
     if(!balanceUsdt.isFinite()||!riskPercent.isFinite()||!entry.isFinite()||!stop.isFinite()||!quoteToUsdt.isFinite())return 0.0
     if(balanceUsdt<=0.0||riskPercent<=0.0||entry<=0.0||quoteToUsdt<=0.0)return 0.0
