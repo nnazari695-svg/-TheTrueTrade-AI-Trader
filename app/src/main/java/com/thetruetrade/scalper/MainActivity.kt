@@ -76,13 +76,13 @@ private fun TradeMohammadApp(){
     var signal by remember{mutableStateOf<Signal?>(null)}
     var connection by remember{mutableStateOf("اتصال به بازار…")}
     var tab by remember{mutableIntStateOf(0)}
-    var autoDemo by remember{mutableStateOf(false)}
-    var risk by remember{mutableFloatStateOf(1f)}
-    var balance by remember{mutableDoubleStateOf(1000.0)}
-    var position by remember{mutableStateOf<DemoPosition?>(null)}
-    var history by remember{mutableStateOf(emptyList<ClosedTrade>())}
-    var voiceOn by remember{mutableStateOf(true)}
-    var speechRate by remember{mutableFloatStateOf(1f)}
+    var autoDemo by remember{mutableStateOf(prefs.getBoolean("auto_demo",false))}
+    var risk by remember{mutableFloatStateOf(prefs.getFloat("risk",1f))}
+    var balance by remember{mutableDoubleStateOf(prefs.getString("demo_balance","1000.0")?.toDoubleOrNull()?:1000.0)}
+    var position by remember{mutableStateOf(loadPosition(prefs.getString("open_position",null)))}
+    var history by remember{mutableStateOf(loadHistory(prefs.getString("trade_history",null)))}
+    var voiceOn by remember{mutableStateOf(prefs.getBoolean("voice_on",true))}
+    var speechRate by remember{mutableFloatStateOf(prefs.getFloat("speech_rate",1f))}
     val tts=remember{mutableStateOf<TextToSpeech?>(null)}
     val latestPosition by rememberUpdatedState(position)
     val latestAuto by rememberUpdatedState(autoDemo)
@@ -98,6 +98,16 @@ private fun TradeMohammadApp(){
         if(voiceOn){tts.value?.setSpeechRate(speechRate);tts.value?.speak(message,TextToSpeech.QUEUE_FLUSH,null,"trade_notice")}
     }
     LaunchedEffect(owner){if(owner.isNotBlank()){delay(500);speak("سلام "+owner+" جان. به ترید محمد خوش آمدی.")}}
+
+    // Persist the demo account and preferences locally so closing the app does not reset them.
+    LaunchedEffect(balance){prefs.edit().putString("demo_balance",balance.toString()).apply()}
+    LaunchedEffect(position){prefs.edit().putString("open_position",position?.let{encodePosition(it)}).apply()}
+    LaunchedEffect(history){prefs.edit().putString("trade_history",encodeHistory(history)).apply()}
+    LaunchedEffect(autoDemo){prefs.edit().putBoolean("auto_demo",autoDemo).apply()}
+    LaunchedEffect(risk){prefs.edit().putFloat("risk",risk).apply()}
+    LaunchedEffect(voiceOn){prefs.edit().putBoolean("voice_on",voiceOn).apply()}
+    LaunchedEffect(speechRate){prefs.edit().putFloat("speech_rate",speechRate).apply()}
+
 
     LaunchedEffect(Unit){
         while(isActive){
@@ -361,6 +371,35 @@ private fun SignalTag(side:String){
     val c=when(side){"LONG"->Green;"SHORT"->Red;else->Gold}
     Surface(color=c.copy(alpha=0.14f),shape=RoundedCornerShape(7.dp)){Text(side,color=c,modifier=Modifier.padding(horizontal=10.dp,vertical=5.dp),fontSize=10.sp,fontWeight=FontWeight.Bold)}
 }
+
+
+private fun encodePosition(p:DemoPosition):String = JSONObject()
+    .put("symbol",p.symbol).put("side",p.side).put("entry",p.entry).put("stop",p.stop)
+    .put("target",p.target).put("quantity",p.quantity)
+    .put("features",JSONArray().also{a->p.features.forEach{a.put(it)}}).toString()
+
+private fun loadPosition(raw:String?):DemoPosition? = try{
+    if(raw.isNullOrBlank()) null else JSONObject(raw).let{j->
+        val a=j.optJSONArray("features")?:JSONArray()
+        DemoPosition(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
+            j.getDouble("stop"),j.getDouble("target"),j.getDouble("quantity"),
+            (0 until a.length()).map{a.getDouble(it)})
+    }
+}catch(_:Exception){null}
+
+private fun encodeHistory(items:List<ClosedTrade>):String = JSONArray().also{a->
+    items.forEach{t->a.put(JSONObject().put("symbol",t.symbol).put("side",t.side)
+        .put("entry",t.entry).put("exit",t.exit).put("pnl",t.pnl))}
+}.toString()
+
+private fun loadHistory(raw:String?):List<ClosedTrade> = try{
+    if(raw.isNullOrBlank()) emptyList() else JSONArray(raw).let{a->
+        (0 until a.length()).mapNotNull{i->try{a.getJSONObject(i).let{j->
+            ClosedTrade(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
+                j.getDouble("exit"),j.getDouble("pnl"))
+        }}catch(_:Exception){null}}
+    }
+}catch(_:Exception){emptyList()}
 
 private fun fetchMarkets():List<Market>{
     return try{
