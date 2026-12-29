@@ -205,9 +205,13 @@ private fun TradeMohammadApp(){
             val found=withContext(Dispatchers.IO){
                 val out=mutableListOf<ScanPick>()
                 for(m in candidates){
-                    val one=fetchCandles(m.symbol,"1")
-                    val five=fetchCandles(m.symbol,"5")
-                    val fifteen=fetchCandles(m.symbol,"15")
+                    // Fetch the three timeframes concurrently for each market to reduce scan latency.
+                    val oneRequest=async{fetchCandles(m.symbol,"1")}
+                    val fiveRequest=async{fetchCandles(m.symbol,"5")}
+                    val fifteenRequest=async{fetchCandles(m.symbol,"15")}
+                    val one=oneRequest.await()
+                    val five=fiveRequest.await()
+                    val fifteen=fifteenRequest.await()
                     val raw=analyze(one,five,fifteen)
                     val base=raw?.let{rebaseSignal(it,m.price)}
                     if(base!=null&&base.side!="WAIT"){
