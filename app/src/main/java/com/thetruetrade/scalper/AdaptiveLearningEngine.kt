@@ -48,9 +48,10 @@ class AdaptiveLearningEngine(context: Context) {
 
         fun extract(one: List<Candle>, five: List<Candle>, fifteen: List<Candle>, side: String = "LONG"): List<Double> {
             // Train and score only from completed candles, not a moving live bar.
-            val oneClosed = one.dropLast(1)
-            val fiveClosed = five.dropLast(1)
-            val fifteenClosed = fifteen.dropLast(1)
+            val nowSeconds = System.currentTimeMillis() / 1000L
+            val oneClosed = closedCandles(one, 1L, nowSeconds)
+            val fiveClosed = closedCandles(five, 5L, nowSeconds)
+            val fifteenClosed = closedCandles(fifteen, 15L, nowSeconds)
             if (oneClosed.size < 30 || fiveClosed.size < 30 || fifteenClosed.size < 30) return emptyList()
             val close = oneClosed.map { it.close }
             val last = close.last().coerceAtLeast(1e-12)
