@@ -751,6 +751,8 @@ internal fun rebaseSignal(signal:Signal,currentPrice:Double):Signal{
     val target=if(signal.side=="SHORT")currentPrice-targetDistance else currentPrice+targetDistance
     return signal.copy(entry=currentPrice,stop=stop,target=target)
 }
+internal fun learnerMayInfluence(samples:Int,validationSamples:Int,validationAccuracy:Double):Boolean = samples>=30&&validationSamples>=20&&validationAccuracy.isFinite()&&validationAccuracy>=0.55
+
 internal data class DemoSettlement(val exitPrice:Double,val grossPnlUsdt:Double,val feeUsdt:Double,val netPnlUsdt:Double)
 
 internal fun calculateDemoSettlement(position:DemoPosition,rawExitPrice:Double,feePercent:Double,slippagePercent:Double,quoteToUsdt:Double):DemoSettlement{
