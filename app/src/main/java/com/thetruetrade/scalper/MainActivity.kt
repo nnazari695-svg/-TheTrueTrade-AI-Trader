@@ -1,6 +1,7 @@
 package com.thetruetrade.scalper
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -113,6 +114,18 @@ private fun TradeMohammadApp(){
     }
     LaunchedEffect(owner){if(owner.isNotBlank()){delay(500);speak("سلام "+owner+" جان. به ترید محمد خوش آمدی.")}}
     LaunchedEffect(Unit){while(isActive){freshnessClock=System.currentTimeMillis();delay(5000)}}
+
+    // Keep monitoring prioritized by Android while automation or a demo position is active.
+    LaunchedEffect(autoDemo,position?.symbol,position?.openedAtMillis){
+        val shouldMonitor=autoDemo||position!=null
+        val serviceIntent=Intent(context,MarketMonitorService::class.java)
+        if(shouldMonitor){
+            if(android.os.Build.VERSION.SDK_INT>=android.os.Build.VERSION_CODES.O) context.startForegroundService(serviceIntent)
+            else context.startService(serviceIntent)
+        }else{
+            context.stopService(serviceIntent)
+        }
+    }
 
     // Persist the demo account and preferences locally so closing the app does not reset them.
     LaunchedEffect(balance){prefs.edit().putString("demo_balance",balance.toString()).apply()}
@@ -524,7 +537,7 @@ private fun SettingsScreen(owner:String,risk:Float,onRisk:(Float)->Unit,auto:Boo
             Text("سرعت صدا: "+String.format(Locale.US,"%.1f",rate),color=Gold);Slider(value=rate,onValueChange=onRate,valueRange=0.7f..1.3f)
             TextButton(onClick={speak("سلام "+owner+" جان. صدای برنامه آماده است.")}){Text("آزمایش صدا",color=Gold)}
         }}
-        Text("فقط معاملات شبیه‌سازی‌شده؛ هیچ سفارش واقعی یا دسترسی حساب صرافی وجود ندارد. اسکن و معامله خودکار فقط تا وقتی برنامه باز است فعال می‌ماند.",color=Muted,fontSize=11.sp)
+        Text("فقط معاملات شبیه‌سازی‌شده؛ هیچ سفارش واقعی یا دسترسی حساب صرافی وجود ندارد. هنگام فعال بودن معامله خودکار یا موقعیت باز، سرویس اعلان‌دار برای اولویت‌بخشی به پایش اجرا می‌شود؛ محدودیت‌های باتری و سقف زمانی اندروید همچنان ممکن است وقفه ایجاد کنند.",color=Muted,fontSize=11.sp)
     }
 }
 
