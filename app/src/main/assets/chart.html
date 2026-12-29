@@ -24,12 +24,13 @@ const ema9=chart.addSeries(LightweightCharts.LineSeries,{color:'#f0b90b',lineWid
 const ema21=chart.addSeries(LightweightCharts.LineSeries,{color:'#4c9aff',lineWidth:1,priceLineVisible:false,lastValueVisible:false});
 function average(values,period){let out=[],k=2/(period+1),v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=0;i<values.length;i++){if(i>=period)v=(values[i]-v)*k+v;if(i>=period-1)out.push({time:window._times[i],value:v});}return out;}
 window.setCandles=function(rows){
- if(!rows||!rows.length){document.getElementById('status').textContent='No candle data';return;}
- const sorted=rows.slice().sort((a,b)=>a.time-b.time),unique=[],seen=new Set();
- sorted.forEach(x=>{if(!seen.has(x.time)){seen.add(x.time);unique.push({time:x.time,open:x.open,high:x.high,low:x.low,close:x.close});}});
+ if(!rows||!rows.length){candles.setData([]);volume.setData([]);ema9.setData([]);ema21.setData([]);document.getElementById('status').textContent='No candle data';return;}
+ const sorted=rows.slice().filter(x=>Number.isFinite(x.time)&&Number.isFinite(x.open)&&Number.isFinite(x.high)&&Number.isFinite(x.low)&&Number.isFinite(x.close)).sort((a,b)=>a.time-b.time);
+ const byTime=new Map();sorted.forEach(x=>byTime.set(x.time,x));
+ const unique=Array.from(byTime.values()).map(x=>({time:x.time,open:x.open,high:x.high,low:x.low,close:x.close,volume:x.volume||0}));
  window._times=unique.map(x=>x.time);candles.setData(unique);
- volume.setData(sorted.map(x=>({time:x.time,value:x.volume||0,color:x.close>=x.open?'#0ecb8155':'#f6465d55'})));
- const closes=unique.map(x=>x.close);if(closes.length>=21){ema9.setData(average(closes,9));ema21.setData(average(closes,21));}
+ volume.setData(unique.map(x=>({time:x.time,value:x.volume,color:x.close>=x.open?'#0ecb8155':'#f6465d55'})));
+ const closes=unique.map(x=>x.close);if(closes.length>=21){ema9.setData(average(closes,9));ema21.setData(average(closes,21));}else{ema9.setData([]);ema21.setData([]);}
  document.getElementById('status').textContent='NOBITEX OHLC • '+unique.length+' CANDLES';
 };
 new ResizeObserver(entries=>{const r=entries[0].contentRect;chart.applyOptions({width:r.width,height:r.height});}).observe(host);
