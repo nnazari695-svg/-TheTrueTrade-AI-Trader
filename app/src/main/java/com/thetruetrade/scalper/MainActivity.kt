@@ -239,17 +239,7 @@ private fun TradeMohammadApp(){
             val firstFullMinute=((openedSecond+59L)/60L)*60L
             val recent=withContext(Dispatchers.IO){fetchCandles(open.symbol,"1").filter{it.time>=firstFullMinute&&it.time+60L<=nowSecond}}
             if(latestPosition?.openedAtMillis!=open.openedAtMillis)break
-            val stopNow=liveIsFresh&&live!=null&&(if(open.side=="LONG")live<=open.stop else live>=open.stop)
-            val targetNow=liveIsFresh&&live!=null&&(if(open.side=="LONG")live>=open.target else live<=open.target)
-            val firstTouched=recent.firstOrNull{c->
-                if(open.side=="LONG")c.low<=open.stop||c.high>=open.target
-                else c.high>=open.stop||c.low<=open.target
-            }
-            val candleExit=firstTouched?.let{c->
-                val stop=if(open.side=="LONG")c.low<=open.stop else c.high>=open.target
-                if(stop)open.stop else open.target
-            }
-            val exitPrice=candleExit?:when{stopNow->open.stop;targetNow->open.target;else->null}
+            val exitPrice=resolveDemoExitPrice(open,live,liveIsFresh,recent)
             if(exitPrice!=null){
                 val pnlQuote=if(open.side=="LONG")(exitPrice-open.entry)*open.quantity else(open.entry-exitPrice)*open.quantity
                 val quoteRate=quoteToUsdtRate(open.symbol,marketSnapshot)
@@ -679,6 +669,25 @@ private fun formatPrice(v:Double):String{
     val decimals=when{v>=1_000_000.0->0;v>=100.0->2;v>=1.0->4;v>=0.01->6;else->8}
     return String.format(Locale.US,"%,."+decimals+"f",v).replace(" ","")
 }
+internal fun resolveDemoExitPrice(position:DemoPosition,livePrice:Double?,livePriceFresh:Boolean,completedCandles:List<Candle>):Double?{
+    val firstTouched=completedCandles.firstOrNull{c->
+        if(position.side=="LONG")c.low<=position.stop||c.high>=position.target
+        else c.high>=position.stop||c.low<=position.target
+    }
+    val candleExit=firstTouched?.let{c->
+        val stop=if(position.side=="LONG")c.low<=position.stop else c.high>=position.stop
+        if(stop){
+            if(position.side=="LONG"&&c.open<position.stop)c.open
+            else if(position.side=="SHORT"&&c.open>position.stop)c.open
+            else position.stop
+        }else position.target
+    }
+    val live=livePrice?.takeIf{livePriceFresh&&it.isFinite()&&it>0.0}
+    val stopNow=live!=null&&(if(position.side=="LONG")live<=position.stop else live>=position.stop)
+    val targetNow=live!=null&&(if(position.side=="LONG")live>=position.target else live<=position.target)
+    return candleExit?:when{stopNow->live;targetNow->position.target;else->null}
+}
+
 internal fun rebaseSignal(signal:Signal,currentPrice:Double):Signal{
     if(!currentPrice.isFinite()||currentPrice<=0.0)return signal
     val originalStopDistance=abs(signal.entry-signal.stop)
