@@ -53,8 +53,8 @@ data class Market(val symbol:String,val label:String,val price:Double,val change
 data class Candle(val time:Long,val open:Double,val high:Double,val low:Double,val close:Double,val volume:Double)
 data class Signal(val side:String,val score:Int,val entry:Double,val stop:Double,val target:Double,val reason:String)
 data class ScanPick(val symbol:String,val price:Double,val change:Double,val signal:Signal)
-data class DemoPosition(val symbol:String,val side:String,val entry:Double,val stop:Double,val target:Double,val quantity:Double,val features:List<Double> = emptyList())
-data class ClosedTrade(val symbol:String,val side:String,val entry:Double,val exit:Double,val pnl:Double)
+data class DemoPosition(val symbol:String,val side:String,val entry:Double,val stop:Double,val target:Double,val quantity:Double,val features:List<Double> = emptyList(),val openedAtMillis:Long = System.currentTimeMillis())
+data class ClosedTrade(val symbol:String,val side:String,val entry:Double,val exit:Double,val pnl:Double,val closedAtMillis:Long = System.currentTimeMillis(),val durationMillis:Long = 0L,val feeUsdt:Double = 0.0)
 
 class MainActivity:ComponentActivity(){
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{TradeMohammadApp()}}
@@ -173,7 +173,7 @@ private fun TradeMohammadApp(){
                 signal=learned
                 val candleKey=selected+":"+learned.side+":"+(sets.third.lastOrNull()?.time?:0L)
                 if(latestAuto&&latestPosition==null&&learned.side!="WAIT"&&learned.score>=72&&candleKey!=lastAutoSignalKey){
-                    val quoteRate=quoteToUsdtRate(selected,markets)
+                    val quoteRate=quoteToUsdtRate(selected,latestMarkets)
                     if(quoteRate>0.0){
                         val cashRisk=latestBalance*latestRisk.toDouble()/100.0*quoteRate
                         val qty=cashRisk/abs(learned.entry-learned.stop).coerceAtLeast(learned.entry*0.0005)
@@ -199,7 +199,7 @@ private fun TradeMohammadApp(){
             val pnl=pnlQuote/quoteRate
             balance+=pnl
             if(open.features.isNotEmpty())learner.learn(open.features,pnl>0.0)
-            history=listOf(ClosedTrade(open.symbol,open.side,open.entry,live,pnl))+history
+            history=listOf(ClosedTrade(open.symbol,open.side,open.entry,live,pnl,System.currentTimeMillis(),(System.currentTimeMillis()-open.openedAtMillis).coerceAtLeast(0L),0.0))+history
             position=null
             speak(if(pnl>=0)"معامله دمو با سود بسته شد." else "معامله دمو با ضرر بسته شد.")
         }
@@ -385,13 +385,15 @@ private fun ReportsScreen(balance:Double,history:List<ClosedTrade>,position:Demo
         Text("گزارش معاملات دمو",color=Gold,fontSize=18.sp,fontWeight=FontWeight.Bold)
         SmallMetric("موجودی",String.format(Locale.US,"%.2f USDT",balance),Modifier.fillMaxWidth().padding(top=10.dp))
         SmallMetric("معاملات بسته‌شده",history.size.toString(),Modifier.fillMaxWidth().padding(top=8.dp))
-        SmallMetric("معاملات سودده",history.count{it.pnl>0}.toString(),Modifier.fillMaxWidth().padding(top=8.dp))
+        SmallMetric("سود و زیان خالص",String.format(Locale.US,"%+.2f USDT",history.sumOf{it.pnl-it.feeUsdt}),Modifier.fillMaxWidth().padding(top=8.dp))
+        SmallMetric("نرخ برد",if(history.isEmpty())"—" else String.format(Locale.US,"%.1f%%",history.count{it.pnl>0}.toDouble()/history.size*100),Modifier.fillMaxWidth().padding(top=8.dp))
+        SmallMetric("میانگین هر معامله",if(history.isEmpty())"—" else String.format(Locale.US,"%+.2f USDT",history.sumOf{it.pnl-it.feeUsdt}/history.size),Modifier.fillMaxWidth().padding(top=8.dp))
         if(position!=null)Text("موقعیت باز: "+position.symbol+" / "+position.side+" • "+formatPrice(position.entry),color=Gold,modifier=Modifier.padding(top=12.dp))
-        Text("تاریخچه این نشست",color=White,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=16.dp,bottom=8.dp))
+        Text("تاریخچه ذخیره‌شده معاملات",color=White,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=16.dp,bottom=8.dp))
         LazyColumn(verticalArrangement=Arrangement.spacedBy(6.dp)){
             items(history){t->Row(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(8.dp)).padding(11.dp),horizontalArrangement=Arrangement.SpaceBetween){
-                Column{Text(t.symbol+" • "+t.side,color=White,fontWeight=FontWeight.Bold);Text("ورود "+formatPrice(t.entry)+" / خروج "+formatPrice(t.exit),color=Muted,fontSize=10.sp)}
-                Text(String.format(Locale.US,"%+.2f USDT",t.pnl),color=if(t.pnl>=0)Green else Red,fontWeight=FontWeight.Bold)
+                Column(Modifier.weight(1f)){Text(t.symbol+" • "+t.side,color=White,fontWeight=FontWeight.Bold);Text("ورود "+formatPrice(t.entry)+" / خروج "+formatPrice(t.exit),color=Muted,fontSize=10.sp);Text("زمان: "+if(t.closedAtMillis>0)java.text.SimpleDateFormat("yyyy/MM/dd HH:mm",Locale.getDefault()).format(java.util.Date(t.closedAtMillis)) else "قدیمی",color=Muted,fontSize=9.sp);Text("مدت: "+formatDuration(t.durationMillis),color=Muted,fontSize=9.sp)}
+                Text(String.format(Locale.US,"%+.2f USDT",t.pnl-t.feeUsdt),color=if(t.pnl-t.feeUsdt>=0)Green else Red,fontWeight=FontWeight.Bold)
             }}
         }
     }
@@ -429,27 +431,27 @@ private fun SignalTag(side:String){
 private fun encodePosition(p:DemoPosition):String = JSONObject()
     .put("symbol",p.symbol).put("side",p.side).put("entry",p.entry).put("stop",p.stop)
     .put("target",p.target).put("quantity",p.quantity)
-    .put("features",JSONArray().also{a->p.features.forEach{a.put(it)}}).toString()
+    .put("features",JSONArray().also{a->p.features.forEach{a.put(it)}}).put("openedAtMillis",p.openedAtMillis).toString()
 
 private fun loadPosition(raw:String?):DemoPosition? = try{
     if(raw.isNullOrBlank()) null else JSONObject(raw).let{j->
         val a=j.optJSONArray("features")?:JSONArray()
         DemoPosition(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
             j.getDouble("stop"),j.getDouble("target"),j.getDouble("quantity"),
-            (0 until a.length()).map{a.getDouble(it)})
+            (0 until a.length()).map{a.getDouble(it)},j.optLong("openedAtMillis",System.currentTimeMillis()))
     }
 }catch(_:Exception){null}
 
 private fun encodeHistory(items:List<ClosedTrade>):String = JSONArray().also{a->
     items.forEach{t->a.put(JSONObject().put("symbol",t.symbol).put("side",t.side)
-        .put("entry",t.entry).put("exit",t.exit).put("pnl",t.pnl))}
+        .put("entry",t.entry).put("exit",t.exit).put("pnl",t.pnl).put("closedAtMillis",t.closedAtMillis).put("durationMillis",t.durationMillis).put("feeUsdt",t.feeUsdt))}
 }.toString()
 
 private fun loadHistory(raw:String?):List<ClosedTrade> = try{
     if(raw.isNullOrBlank()) emptyList() else JSONArray(raw).let{a->
         (0 until a.length()).mapNotNull{i->try{a.getJSONObject(i).let{j->
             ClosedTrade(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
-                j.getDouble("exit"),j.getDouble("pnl"))
+                j.getDouble("exit"),j.getDouble("pnl"),j.optLong("closedAtMillis",0L),j.optLong("durationMillis",0L),j.optDouble("feeUsdt",0.0))
         }}catch(_:Exception){null}}
     }
 }catch(_:Exception){emptyList()}
@@ -541,3 +543,7 @@ private fun quoteToUsdtRate(symbol:String,markets:List<Market>):Double{
 }
 
 private fun formatPrice(v:Double)=String.format(Locale.US,"%,.0f",v)
+private fun formatDuration(ms:Long):String{
+    val total=(ms/1000).coerceAtLeast(0L);val h=total/3600;val m=(total%3600)/60;val sec=total%60
+    return if(h>0)"${h}س ${m}د" else if(m>0)"${m}د ${sec}ث" else "${sec}ث"
+}
