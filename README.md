@@ -14,7 +14,7 @@ Android market terminal and paper-trading app for Nobitex.
 - Demo stop/target monitoring checks live ticker data and completed 1m candles. If both stop and target occur in the same candle, the simulator conservatively assumes the stop was hit first; stop gaps are filled at the candle open when worse.
 - Demo balance, open position, history, settings and selected chart candle cache persist locally.
 - Demo settlement supports configurable per-side fee percentage and adverse exit slippage; both settings persist locally and affect new closed trades. The defaults are estimates only and must be replaced with the user's actual fee tier. Reports subtract recorded fees from gross PnL.
-- The on-device learner updates from closed demo trades only. It is experimental, not pretrained, and is not blended into signals until at least 30 closed demo samples.
+- The on-device learner updates from closed demo trades only. It is experimental, not pretrained, and influences signal scores only after at least 30 training samples plus 20 recent pre-trade predictions with at least 55% rolling directional accuracy. Predictions are recorded before each trade outcome is learned.
 - Persian-first interface, voice announcements and owner greeting.
 - No real orders, exchange account login, API keys or withdrawals.
 
