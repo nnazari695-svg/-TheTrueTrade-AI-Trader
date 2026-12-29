@@ -521,7 +521,7 @@ private fun loadPosition(raw:String?):DemoPosition? = try{
         val p=DemoPosition(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
             j.getDouble("stop"),j.getDouble("target"),j.getDouble("quantity"),
             (0 until a.length()).map{a.getDouble(it)},j.optLong("openedAtMillis",System.currentTimeMillis()))
-        p.takeIf{it.symbol.isNotBlank()&&(it.side=="LONG"||it.side=="SHORT")&&it.entry.isFinite()&&it.stop.isFinite()&&it.target.isFinite()&&it.quantity.isFinite()&&it.entry>0.0&&it.stop>0.0&&it.target>0.0&&it.quantity>0.0&&it.features.all{v->v.isFinite()}&&if(it.side=="LONG")it.stop<it.entry&&it.target>it.entry else it.stop>it.entry&&it.target<it.entry}
+        p.takeIf{it.symbol.isNotBlank()&&(it.side=="LONG"||it.side=="SHORT")&&it.entry.isFinite()&&it.stop.isFinite()&&it.target.isFinite()&&it.quantity.isFinite()&&it.entry>0.0&&it.stop>0.0&&it.target>0.0&&it.quantity>0.0&&it.features.all{v->v.isFinite()}&&(if(it.side=="LONG")it.stop<it.entry&&it.target>it.entry else it.stop>it.entry&&it.target<it.entry)}
     }
 }catch(_:Exception){null}
 
@@ -658,7 +658,7 @@ private fun formatPrice(v:Double):String{
     val decimals=when{v>=1_000_000.0->0;v>=100.0->2;v>=1.0->4;v>=0.01->6;else->8}
     return String.format(Locale.US,"%,."+decimals+"f",v).replace(" ","")
 }
-private fun rebaseSignal(signal:Signal,currentPrice:Double):Signal{
+internal fun rebaseSignal(signal:Signal,currentPrice:Double):Signal{
     if(!currentPrice.isFinite()||currentPrice<=0.0)return signal
     val originalStopDistance=abs(signal.entry-signal.stop)
     val originalTargetDistance=abs(signal.target-signal.entry)
