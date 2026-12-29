@@ -92,6 +92,7 @@ private fun TradeMohammadApp(){
     val latestAuto by rememberUpdatedState(autoDemo)
     val latestRisk by rememberUpdatedState(risk)
     val latestBalance by rememberUpdatedState(balance)
+    val latestSignalKey by rememberUpdatedState(lastAutoSignalKey)
 
     DisposableEffect(context){
         val engine=TextToSpeech(context){status->if(status==TextToSpeech.SUCCESS){try{tts.value?.language=Locale("fa","IR")}catch(_:Exception){}}}
@@ -144,6 +145,24 @@ private fun TradeMohammadApp(){
                 out.sortedByDescending{it.signal.score}
             }
             scanResults=found
+            // Auto-demo scans all selected candidates, not only the chart's current pair.
+            val pick=found.firstOrNull{it.signal.score>=72}
+            if(latestAuto&&latestPosition==null&&pick!=null){
+                val candleKey=pick.symbol+":"+pick.signal.side+":"+fetchCandles(pick.symbol,"15").lastOrNull()?.time
+                if(candleKey!=latestSignalKey){
+                    val quoteRate=quoteToUsdtRate(pick.symbol,currentMarkets)
+                    if(quoteRate>0.0){
+                        val cashRisk=latestBalance*latestRisk.toDouble()/100.0*quoteRate
+                        val qty=cashRisk/abs(pick.signal.entry-pick.signal.stop).coerceAtLeast(pick.signal.entry*0.0005)
+                        if(qty>0.0){
+                            position=DemoPosition(pick.symbol,pick.signal.side,pick.signal.entry,pick.signal.stop,pick.signal.target,qty)
+                            lastAutoSignalKey=candleKey
+                            prefs.edit().putString("last_auto_signal_key",candleKey).apply()
+                            speak("فرصت بازار پیدا شد. معامله دمو "+pick.signal.side+" روی "+pick.symbol+" باز شد.")
+                        }
+                    }
+                }
+            }
             delay(90000)
         }
     }
@@ -171,18 +190,7 @@ private fun TradeMohammadApp(){
             if(raw!=null){
                 val learned=if(learner.samples>=8) raw.copy(score=(raw.score*0.65+aiProbability*100.0*0.35).toInt().coerceIn(0,100),reason=raw.reason+" • احتمال موفقیت مدل یادگیرنده "+String.format(Locale.US,"%.0f%%",aiProbability*100)) else raw
                 signal=learned
-                val candleKey=selected+":"+learned.side+":"+(sets.third.lastOrNull()?.time?:0L)
-                if(latestAuto&&latestPosition==null&&learned.side!="WAIT"&&learned.score>=72&&candleKey!=lastAutoSignalKey){
-                    val quoteRate=quoteToUsdtRate(selected,latestMarkets)
-                    if(quoteRate>0.0){
-                        val cashRisk=latestBalance*latestRisk.toDouble()/100.0*quoteRate
-                        val qty=cashRisk/abs(learned.entry-learned.stop).coerceAtLeast(learned.entry*0.0005)
-                        position=DemoPosition(selected,learned.side,learned.entry,learned.stop,learned.target,qty,features)
-                        lastAutoSignalKey=candleKey
-                        prefs.edit().putString("last_auto_signal_key",candleKey).apply()
-                        speak("معامله دمو "+learned.side+" روی "+selected+" باز شد.")
-                    }
-                }
+
             }
             delay(45000)
         }
