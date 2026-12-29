@@ -140,7 +140,7 @@ private fun TradeMohammadApp(){
                     val five=fetchCandles(m.symbol,"5")
                     val fifteen=fetchCandles(m.symbol,"15")
                     val s=analyze(one,five,fifteen)
-                    if(s!=null&&s.side!="WAIT"&&s.score>=70)out.add(ScanPick(m.symbol,m.price,m.change,s,fifteen.lastOrNull()?.time?:0L,AdaptiveLearningEngine.extract(one,five,fifteen,s.side)))
+                    if(s!=null&&s.side!="WAIT"&&s.score>=70)out.add(ScanPick(m.symbol,m.price,m.change,s,fifteen.dropLast(1).lastOrNull()?.time?:0L,AdaptiveLearningEngine.extract(one,five,fifteen,s.side)))
                 }
                 out.sortedByDescending{it.signal.score}
             }
@@ -530,18 +530,20 @@ private fun httpGet(address:String):String{
 }
 
 private fun analyze(one:List<Candle>,five:List<Candle>,fifteen:List<Candle>):Signal?{
-    if(one.size<30||five.size<30||fifteen.size<30)return null
+    // Exclude the currently-forming candle so signals only use closed OHLC bars.
+    val oneClosed=one.dropLast(1);val fiveClosed=five.dropLast(1);val fifteenClosed=fifteen.dropLast(1)
+    if(oneClosed.size<30||fiveClosed.size<30||fifteenClosed.size<30)return null
     // The 15-minute candle is the decision timeframe; 5m confirms direction.
     // 1m is used only as a timing veto, never as the entry/stop price source.
-    val primary=fifteen
+    val primary=fifteenClosed
     val closes15=primary.map{it.close}
-    val closes5=five.map{it.close}
+    val closes5=fiveClosed.map{it.close}
     val emaFast15=ema(closes15,9);val emaSlow15=ema(closes15,21)
     val emaFast5=ema(closes5,9);val emaSlow5=ema(closes5,21)
-    val oneFast=ema(one.map{it.close},9);val oneSlow=ema(one.map{it.close},21)
+    val oneFast=ema(oneClosed.map{it.close},9);val oneSlow=ema(oneClosed.map{it.close},21)
     val direction15=when{closes15.last()>emaFast15&&emaFast15>emaSlow15->1;closes15.last()<emaFast15&&emaFast15<emaSlow15->-1;else->0}
     val direction5=when{closes5.last()>emaFast5&&emaFast5>emaSlow5->1;closes5.last()<emaFast5&&emaFast5<emaSlow5->-1;else->0}
-    val direction1=when{one.last().close>oneFast&&oneFast>oneSlow->1;one.last().close<oneFast&&oneFast<oneSlow->-1;else->0}
+    val direction1=when{oneClosed.last().close>oneFast&&oneFast>oneSlow->1;oneClosed.last().close<oneFast&&oneFast<oneSlow->-1;else->0}
     val r=rsi(closes15)
     val last=primary[primary.lastIndex-1];val prev=primary[primary.lastIndex-2]
     val bull=last.close>last.open&&prev.close<prev.open&&last.close>=prev.open&&last.open<=prev.close
