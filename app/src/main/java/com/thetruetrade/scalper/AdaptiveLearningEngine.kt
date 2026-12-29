@@ -24,7 +24,7 @@ class AdaptiveLearningEngine(context: Context) {
     val validationAccuracy: Double get() = synchronized(this) {
         if (recentValidation.isEmpty()) 0.0 else recentValidation.count { it }.toDouble() / recentValidation.size
     }
-    val isValidated: Boolean get() = samples >= 30 && validationSamples >= 20 && validationAccuracy >= 0.55
+    val isValidated: Boolean get() = learnerMayInfluence(samples, validationSamples, validationAccuracy)
 
     private fun loadValidation(): MutableList<Boolean> = try {
         val array = JSONArray(prefs.getString("validation_recent", "[]") ?: "[]")
