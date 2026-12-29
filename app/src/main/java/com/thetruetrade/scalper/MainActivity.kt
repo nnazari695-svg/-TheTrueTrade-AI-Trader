@@ -201,7 +201,11 @@ private fun TradeMohammadApp(){
         // Check recent 1m candle extremes as well as the sampled ticker so a brief
         // stop/target touch between five-second ticker refreshes is less likely missed.
         val openedSecond=open.openedAtMillis/1000L
-        val recent=withContext(Dispatchers.IO){fetchCandles(open.symbol,"1").filter{it.time+60L>=openedSecond}.takeLast(3)}
+        val nowSecond=System.currentTimeMillis()/1000L
+        // Ignore the entry minute (its earlier high/low may predate the trade)
+        // and inspect only fully closed 1m bars after entry.
+        val firstFullMinute=((openedSecond+59L)/60L)*60L
+        val recent=withContext(Dispatchers.IO){fetchCandles(open.symbol,"1").filter{it.time>=firstFullMinute&&it.time+60L<=nowSecond}}
         val stopNow=if(open.side=="LONG")live<=open.stop else live>=open.stop
         val targetNow=if(open.side=="LONG")live>=open.target else live<=open.target
         // Use the earliest post-entry candle that touched either level. If both
