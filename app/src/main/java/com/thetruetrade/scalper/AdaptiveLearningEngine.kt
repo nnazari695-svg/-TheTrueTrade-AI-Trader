@@ -53,6 +53,7 @@ class AdaptiveLearningEngine(context: Context) {
             val fiveClosed = closedCandles(five, 5L, nowSeconds)
             val fifteenClosed = closedCandles(fifteen, 15L, nowSeconds)
             if (oneClosed.size < 30 || fiveClosed.size < 30 || fifteenClosed.size < 30) return emptyList()
+            if (oneClosed.last().time + 120L < nowSeconds || fiveClosed.last().time + 600L < nowSeconds || fifteenClosed.last().time + 1800L < nowSeconds) return emptyList()
             val close = oneClosed.map { it.close }
             val last = close.last().coerceAtLeast(1e-12)
             val fast = ema(close, 9)
