@@ -97,6 +97,7 @@ private fun TradeMohammadApp(){
     val latestSignalKey by rememberUpdatedState(lastAutoSignalKey)
     val latestSelected by rememberUpdatedState(selected)
     val latestTimeframe by rememberUpdatedState(timeframe)
+    val latestMarketUpdate by rememberUpdatedState(marketUpdatedAtMillis)
 
     DisposableEffect(context){
         val engine=TextToSpeech(context){status->if(status==TextToSpeech.SUCCESS){try{tts.value?.language=Locale("fa","IR")}catch(_:Exception){}}}
@@ -135,7 +136,7 @@ private fun TradeMohammadApp(){
     LaunchedEffect(Unit){
         while(isActive){
             val currentMarkets=latestMarkets
-            if(currentMarkets.isEmpty()){delay(5000);continue}
+            if(currentMarkets.isEmpty()||System.currentTimeMillis()-latestMarketUpdate>15000L){delay(5000);continue}
             val candidates=currentMarkets.filter{!it.symbol.equals("USDTIRT",true)&&marketVolumeUsdt(it,currentMarkets)>0.0}
                 .sortedByDescending{marketVolumeUsdt(it,currentMarkets)}.take(5)
             val found=withContext(Dispatchers.IO){
@@ -154,14 +155,17 @@ private fun TradeMohammadApp(){
             scanUpdatedAtMillis=System.currentTimeMillis()
             // Auto-demo scans all selected candidates, not only the chart's current pair.
             val pick=found.firstOrNull{it.signal.score>=72}
-            if(latestAuto&&latestPosition==null&&pick!=null){
+            if(latestAuto&&latestPosition==null&&pick!=null&&System.currentTimeMillis()-latestMarketUpdate<=15000L){
                 val candleKey=pick.symbol+":"+pick.signal.side+":"+pick.candleTime
                 if(candleKey!=latestSignalKey){
-                    val quoteRate=quoteToUsdtRate(pick.symbol,currentMarkets)
-                    if(quoteRate>0.0){
-                        val qty=calculateDemoQuantity(latestBalance,latestRisk.toDouble(),pick.signal.entry,pick.signal.stop,quoteRate)
+                    val freshMarkets=latestMarkets
+                    val freshMarket=freshMarkets.firstOrNull{it.symbol==pick.symbol}
+                    val freshSignal=freshMarket?.let{rebaseSignal(pick.signal,it.price)}
+                    val quoteRate=quoteToUsdtRate(pick.symbol,freshMarkets)
+                    if(freshSignal!=null&&quoteRate>0.0){
+                        val qty=calculateDemoQuantity(latestBalance,latestRisk.toDouble(),freshSignal.entry,freshSignal.stop,quoteRate)
                         if(qty>0.0){
-                            position=DemoPosition(pick.symbol,pick.signal.side,pick.signal.entry,pick.signal.stop,pick.signal.target,qty,pick.features)
+                            position=DemoPosition(pick.symbol,freshSignal.side,freshSignal.entry,freshSignal.stop,freshSignal.target,qty,pick.features)
                             lastAutoSignalKey=candleKey
                             prefs.edit().putString("last_auto_signal_key",candleKey).apply()
                             speak("فرصت بازار پیدا شد. معامله دمو "+pick.signal.side+" روی "+pick.symbol+" باز شد.")
@@ -235,7 +239,7 @@ private fun TradeMohammadApp(){
             if(exitPrice!=null){
                 val pnlQuote=if(open.side=="LONG")(exitPrice-open.entry)*open.quantity else(open.entry-exitPrice)*open.quantity
                 val quoteRate=quoteToUsdtRate(open.symbol,marketSnapshot)
-                if(quoteRate>0.0){
+                if(quoteRate>0.0&&System.currentTimeMillis()-latestMarketUpdate<=30000L){
                     val pnl=pnlQuote/quoteRate
                     balance+=pnl
                     if(open.features.isNotEmpty())learner.learn(open.features,pnl>0.0)
@@ -264,7 +268,7 @@ private fun TradeMohammadApp(){
             when(tab){
                 0->ChartScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},timeframe,{timeframe=it;candles=emptyList()},candles,signal,position,balance,autoDemo,{autoDemo=it},risk,{
                     val s=signal
-                    if(position==null&&s!=null&&s.side!="WAIT"){
+                    if(position==null&&s!=null&&s.side!="WAIT"&&marketUpdatedAtMillis>0L&&System.currentTimeMillis()-marketUpdatedAtMillis<=15000L){
                         val currentPrice=markets.firstOrNull{it.symbol==selected}?.price?:s.entry
                         val liveSignal=rebaseSignal(s,currentPrice)
                         val quoteRate=quoteToUsdtRate(selected,markets)
@@ -272,10 +276,10 @@ private fun TradeMohammadApp(){
                         if(qty>0.0){
                             position=DemoPosition(selected,liveSignal.side,liveSignal.entry,liveSignal.stop,liveSignal.target,qty,learningFeatures)
                             speak("معامله دمو با دستور شما باز شد.")
-                        }else speak("معامله باز نشد؛ نرخ تبدیل یا اندازه موقعیت معتبر نیست.")
+                        }else speak("معامله باز نشد؛ داده بازار یا نرخ تبدیل تازه و معتبر نیست.")
                     }
                 })
-                1->MarketsScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},scanResults)
+                1->MarketsScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},scanResults,scanUpdatedAtMillis)
                 2->AnalysisScreen(selected,signal,candles,timeframe,{timeframe=it;candles=emptyList()},{speak(it)})
                 3->ReportsScreen(balance,history,position)
                 else->SettingsScreen(owner,risk,{risk=it},autoDemo,{autoDemo=it},voiceOn,{voiceOn=it},speechRate,{speechRate=it},{speak(it)},learner.samples,if(learner.samples>0)learner.wins.toDouble()/learner.samples else 0.0)
@@ -386,7 +390,7 @@ private fun SmallMetric(label:String,value:String,modifier:Modifier=Modifier){
 }
 
 @Composable
-private fun MarketsScreen(markets:List<Market>,selected:String,onSelect:(String)->Unit,scanResults:List<ScanPick>){
+private fun MarketsScreen(markets:List<Market>,selected:String,onSelect:(String)->Unit,scanResults:List<ScanPick>,scanUpdatedAtMillis:Long){
     Column(Modifier.fillMaxSize().padding(horizontal=12.dp)){
         Text("بازارهای نوبیتکس",color=Gold,fontWeight=FontWeight.Bold,fontSize=18.sp,modifier=Modifier.padding(vertical=12.dp))
         Card(colors=CardDefaults.cardColors(containerColor=Panel),modifier=Modifier.fillMaxWidth().padding(bottom=8.dp)){
