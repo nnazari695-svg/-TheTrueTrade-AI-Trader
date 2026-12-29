@@ -179,10 +179,14 @@ private fun TradeMohammadApp(){
     LaunchedEffect(selected,timeframe){
         val requestedSymbol=selected
         val requestedTimeframe=timeframe
-        candles=emptyList()
+        val cacheKey=candleCacheKey(requestedSymbol,requestedTimeframe)
+        candles=loadCandles(prefs.getString(cacheKey,null))
         while(isActive){
             val data=withContext(Dispatchers.IO){fetchCandles(requestedSymbol,requestedTimeframe)}
-            if(latestSelected==requestedSymbol&&latestTimeframe==requestedTimeframe)candles=data
+            if(latestSelected==requestedSymbol&&latestTimeframe==requestedTimeframe&&data.isNotEmpty()){
+                candles=data
+                prefs.edit().putString(cacheKey,encodeCandles(data.takeLast(240))).apply()
+            }
             delay(15000)
         }
     }
@@ -205,9 +209,9 @@ private fun TradeMohammadApp(){
                 val features=AdaptiveLearningEngine.extract(sets.first,sets.second,sets.third,adjustedRaw?.side?:"LONG")
                 learningFeatures=features
                 aiProbability=if(features.isNotEmpty())learner.probability(features) else 0.5
-                signal=if(adjustedRaw==null)null else if(learner.samples>=8) adjustedRaw.copy(
+                signal=if(adjustedRaw==null)null else if(learner.samples>=30) adjustedRaw.copy(
                     score=(adjustedRaw.score*0.65+aiProbability*100.0*0.35).toInt().coerceIn(0,100),
-                    reason=adjustedRaw.reason+" • احتمال موفقیت مدل یادگیرنده "+String.format(Locale.US,"%.0f%%",aiProbability*100)
+                    reason=adjustedRaw.reason+" • شاخص آزمایشی مدل "+String.format(Locale.US,"%.0f%%",aiProbability*100)
                 ) else adjustedRaw
             }
             delay(45000)
@@ -315,7 +319,7 @@ private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom=6.dp)){
             val market=markets.firstOrNull{it.symbol==selected}
             Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=9.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                Column{Text(selected,color=White,fontSize=18.sp,fontWeight=FontWeight.Bold);Text(market?.label?:"Nobitex spot",color=Muted,fontSize=10.sp)}
+                Column{Text(selected,color=White,fontSize=18.sp,fontWeight=FontWeight.Bold);Text((market?.label?:"Nobitex spot")+(if(selected.endsWith("IRT",true))" • قیمت API به ریال" else ""),color=Muted,fontSize=10.sp)}
                 Column(horizontalAlignment=Alignment.End){
                     Text(market?.let{formatPrice(it.price)}?:"—",color=White,fontSize=17.sp,fontWeight=FontWeight.Bold)
                     val change=market?.change?:0.0
@@ -466,7 +470,7 @@ private fun SettingsScreen(owner:String,risk:Float,onRisk:(Float)->Unit,auto:Boo
         Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
             Text("هوش مصنوعی یادگیرنده روی دستگاه",color=Gold,fontWeight=FontWeight.Bold)
             Text("نمونه‌های آموزشی: "+learningSamples+" • نرخ برد ثبت‌شده: "+String.format(Locale.US,"%.1f%%",learningWinRate*100),color=White,fontSize=12.sp)
-            Text(if(learningSamples<8)"مدل پس از ثبت حداقل ۸ معامله بسته‌شده، در امتیازدهی سیگنال‌ها اثر می‌گذارد." else "مدل از نتیجه معاملات دمو برای به‌روزرسانی وزن‌های خود استفاده می‌کند.",color=Muted,fontSize=10.sp)
+            Text(if(learningSamples<8)"مدل پس از ثبت حداقل ۳۰ معامله دمو، به‌صورت آزمایشی در امتیازدهی اثر می‌گذارد." else "مدل از نتیجه معاملات دمو برای به‌روزرسانی وزن‌های خود استفاده می‌کند.",color=Muted,fontSize=10.sp)
         }}
         Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
             Text("ریسک هر معامله: "+String.format(Locale.US,"%.1f%%",risk),color=Gold);Slider(value=risk,onValueChange=onRisk,valueRange=0.25f..3f)
@@ -487,6 +491,18 @@ private fun SignalTag(side:String){
     Surface(color=c.copy(alpha=0.14f),shape=RoundedCornerShape(7.dp)){Text(side,color=c,modifier=Modifier.padding(horizontal=10.dp,vertical=5.dp),fontSize=10.sp,fontWeight=FontWeight.Bold)}
 }
 
+
+private fun candleCacheKey(symbol:String,timeframe:String)="ohlc_"+symbol+"_"+timeframe
+private fun encodeCandles(items:List<Candle>):String=JSONArray().also{a->
+    items.forEach{c->a.put(JSONObject().put("time",c.time).put("open",c.open).put("high",c.high).put("low",c.low).put("close",c.close).put("volume",c.volume))}
+}.toString()
+private fun loadCandles(raw:String?):List<Candle> = try{
+    if(raw.isNullOrBlank())emptyList() else JSONArray(raw).let{a->
+        (0 until a.length()).mapNotNull{i->try{a.getJSONObject(i).let{j->
+            Candle(j.getLong("time"),j.getDouble("open"),j.getDouble("high"),j.getDouble("low"),j.getDouble("close"),j.optDouble("volume",0.0))
+        }.takeIf{c->c.time>0L&&c.open.isFinite()&&c.high.isFinite()&&c.low.isFinite()&&c.close.isFinite()&&c.volume.isFinite()&&c.open>0.0&&c.high>=max(c.open,c.close)&&c.low<=min(c.open,c.close)}}catch(_:Exception){null}}
+    }.distinctBy{it.time}.sortedBy{it.time}.takeLast(240)
+}catch(_:Exception){emptyList()}
 
 private fun encodePosition(p:DemoPosition):String = JSONObject()
     .put("symbol",p.symbol).put("side",p.side).put("entry",p.entry).put("stop",p.stop)
@@ -541,7 +557,7 @@ private fun fetchCandles(symbol:String,resolution:String):List<Candle>{
         val n=min(t.length(),min(o.length(),min(h.length(),min(l.length(),c.length()))));val out=ArrayList<Candle>(n)
         for(i in 0 until n){
             val candle=Candle(t.optLong(i),o.optDouble(i),h.optDouble(i),l.optDouble(i),c.optDouble(i),v?.optDouble(i)?:0.0)
-            if(candle.time>0L&&candle.open>0.0&&candle.high>0.0&&candle.low>0.0&&candle.close>0.0&&candle.high>=max(candle.open,candle.close)&&candle.low<=min(candle.open,candle.close))out.add(candle)
+            if(candle.time>0L&&candle.time<=to&&candle.open.isFinite()&&candle.high.isFinite()&&candle.low.isFinite()&&candle.close.isFinite()&&candle.open>0.0&&candle.high>0.0&&candle.low>0.0&&candle.close>0.0&&candle.high>=max(candle.open,candle.close)&&candle.low<=min(candle.open,candle.close))out.add(candle.copy(volume=(candle.volume.takeIf{it.isFinite()&&it>=0.0}?:0.0)))
         }
         out.distinctBy{it.time}.sortedBy{it.time}
     }catch(_:Exception){emptyList()}
