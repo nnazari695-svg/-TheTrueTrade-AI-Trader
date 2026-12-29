@@ -57,6 +57,35 @@ class TradingMathTest {
     }
 
     @Test
+    fun longTradeUsesStopWhenBothLevelsTouchInSameCandle() {
+        val position = DemoPosition("BTCUSDT", "LONG", 100.0, 90.0, 120.0, 1.0, openedAtMillis = 1L)
+        val candle = Candle(60L, 100.0, 125.0, 85.0, 110.0, 10.0)
+        assertEquals(90.0, resolveDemoExitPrice(position, null, false, listOf(candle))!!, 0.000001)
+    }
+
+    @Test
+    fun shortTradeStopIsDetectedAndGapUsesWorseOpen() {
+        val position = DemoPosition("BTCUSDT", "SHORT", 100.0, 110.0, 80.0, 1.0, openedAtMillis = 1L)
+        val candle = Candle(60L, 120.0, 130.0, 95.0, 105.0, 10.0)
+        assertEquals(120.0, resolveDemoExitPrice(position, null, false, listOf(candle))!!, 0.000001)
+    }
+
+    @Test
+    fun earliestCompletedCandleDeterminesExit() {
+        val position = DemoPosition("BTCUSDT", "LONG", 100.0, 90.0, 120.0, 1.0, openedAtMillis = 1L)
+        val targetFirst = Candle(60L, 100.0, 125.0, 95.0, 120.0, 10.0)
+        val stopLater = Candle(120L, 100.0, 115.0, 85.0, 90.0, 10.0)
+        assertEquals(120.0, resolveDemoExitPrice(position, null, false, listOf(targetFirst, stopLater))!!, 0.000001)
+    }
+
+    @Test
+    fun staleTickerCannotTriggerAnExit() {
+        val position = DemoPosition("BTCUSDT", "LONG", 100.0, 90.0, 120.0, 1.0, openedAtMillis = 1L)
+        assertEquals(null, resolveDemoExitPrice(position, 85.0, false, emptyList()))
+        assertEquals(85.0, resolveDemoExitPrice(position, 85.0, true, emptyList())!!, 0.000001)
+    }
+
+    @Test
     fun invalidConversionPreventsTradeSizing() {
         assertEquals(0.0, calculateDemoQuantity(1000.0, 1.0, 100.0, 90.0, 0.0), 0.0)
     }
