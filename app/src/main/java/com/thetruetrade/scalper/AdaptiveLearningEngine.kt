@@ -47,20 +47,24 @@ class AdaptiveLearningEngine(context: Context) {
         const val FEATURE_COUNT = 6
 
         fun extract(one: List<Candle>, five: List<Candle>, fifteen: List<Candle>, side: String = "LONG"): List<Double> {
-            if (one.size < 30 || five.size < 30 || fifteen.size < 30) return emptyList()
-            val close = one.map { it.close }
+            // Train and score only from completed candles, not a moving live bar.
+            val oneClosed = one.dropLast(1)
+            val fiveClosed = five.dropLast(1)
+            val fifteenClosed = fifteen.dropLast(1)
+            if (oneClosed.size < 30 || fiveClosed.size < 30 || fifteenClosed.size < 30) return emptyList()
+            val close = oneClosed.map { it.close }
             val last = close.last().coerceAtLeast(1e-12)
             val fast = ema(close, 9)
             val slow = ema(close, 21)
             val trend = ((fast - slow) / last * 100.0).coerceIn(-3.0, 3.0)
             val momentum = ((last / close[close.lastIndex - 3] - 1.0) * 100.0).coerceIn(-3.0, 3.0)
             val rsiFeature = ((rsi(close) - 50.0) / 20.0).coerceIn(-3.0, 3.0)
-            val ranges = one.takeLast(14).map { (it.high - it.low) / it.close.coerceAtLeast(1e-12) * 100.0 }
+            val ranges = oneClosed.takeLast(14).map { (it.high - it.low) / it.close.coerceAtLeast(1e-12) * 100.0 }
             val volatility = (ranges.average() / 2.0).coerceIn(0.0, 3.0)
-            val recentVolume = one.takeLast(5).map { it.volume }.average()
-            val baseVolume = one.dropLast(5).takeLast(20).map { it.volume }.average().coerceAtLeast(1e-12)
+            val recentVolume = oneClosed.takeLast(5).map { it.volume }.average()
+            val baseVolume = oneClosed.dropLast(5).takeLast(20).map { it.volume }.average().coerceAtLeast(1e-12)
             val volumeImpulse = ((recentVolume / baseVolume) - 1.0).coerceIn(-3.0, 3.0)
-            val mtf = listOf(five, fifteen).map { candles ->
+            val mtf = listOf(fiveClosed, fifteenClosed).map { candles ->
                 val values = candles.map { it.close }
                 ((ema(values, 9) - ema(values, 21)) / values.last().coerceAtLeast(1e-12) * 100.0)
             }.average().coerceIn(-3.0, 3.0)
