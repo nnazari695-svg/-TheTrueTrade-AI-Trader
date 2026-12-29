@@ -190,16 +190,29 @@ private fun TradeMohammadApp(){
     LaunchedEffect(markets,position){
         val open=position?:return@LaunchedEffect
         val live=markets.firstOrNull{it.symbol==open.symbol}?.price?:return@LaunchedEffect
-        val stopHit=if(open.side=="LONG")live<=open.stop else live>=open.stop
-        val targetHit=if(open.side=="LONG")live>=open.target else live<=open.target
-        if(stopHit||targetHit){
-            val pnlQuote=if(open.side=="LONG")(live-open.entry)*open.quantity else(open.entry-live)*open.quantity
+        // Check recent 1m candle extremes as well as the sampled ticker so a brief
+        // stop/target touch between five-second ticker refreshes is less likely missed.
+        val recent=withContext(Dispatchers.IO){fetchCandles(open.symbol,"1").takeLast(3)}
+        val stopTouched=recent.any{if(open.side=="LONG")it.low<=open.stop else it.high>=open.stop}
+        val targetTouched=recent.any{if(open.side=="LONG")it.high>=open.target else it.low<=open.target}
+        val stopNow=if(open.side=="LONG")live<=open.stop else live>=open.stop
+        val targetNow=if(open.side=="LONG")live>=open.target else live<=open.target
+        // Conservative candle ambiguity: if both levels occur in the same recent
+        // candle and their order is unknown, prefer the stop fill.
+        val exitPrice=when{
+            stopNow||stopTouched->open.stop
+            targetNow||targetTouched->open.target
+            else->null
+        }
+        if(exitPrice!=null){
+            val pnlQuote=if(open.side=="LONG")(exitPrice-open.entry)*open.quantity else(open.entry-exitPrice)*open.quantity
             val quoteRate=quoteToUsdtRate(open.symbol,markets)
             if(quoteRate<=0.0)return@LaunchedEffect
             val pnl=pnlQuote/quoteRate
             balance+=pnl
             if(open.features.isNotEmpty())learner.learn(open.features,pnl>0.0)
-            history=listOf(ClosedTrade(open.symbol,open.side,open.entry,live,pnl,System.currentTimeMillis(),(System.currentTimeMillis()-open.openedAtMillis).coerceAtLeast(0L),0.0))+history
+            val closedAt=System.currentTimeMillis()
+            history=listOf(ClosedTrade(open.symbol,open.side,open.entry,exitPrice,pnl,closedAt,(closedAt-open.openedAtMillis).coerceAtLeast(0L),0.0))+history
             position=null
             speak(if(pnl>=0)"معامله دمو با سود بسته شد." else "معامله دمو با ضرر بسته شد.")
         }
