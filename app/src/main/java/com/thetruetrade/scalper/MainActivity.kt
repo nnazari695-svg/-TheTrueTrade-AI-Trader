@@ -134,11 +134,15 @@ private fun TradeMohammadApp(){
     // Controlled market scanner: rank by traded volume, then request OHLC only
     // for a small candidate set to avoid flooding the public market API.
     LaunchedEffect(Unit){
+        var scanOffset=0
         while(isActive){
             val currentMarkets=latestMarkets
             if(currentMarkets.isEmpty()||System.currentTimeMillis()-latestMarketUpdate>15000L){delay(5000);continue}
-            val candidates=currentMarkets.filter{!it.symbol.equals("USDTIRT",true)&&marketVolumeUsdt(it,currentMarkets)>0.0}
-                .sortedByDescending{marketVolumeUsdt(it,currentMarkets)}.take(5)
+            val rankedMarkets=currentMarkets.filter{!it.symbol.equals("USDTIRT",true)&&marketVolumeUsdt(it,currentMarkets)>0.0}
+                .sortedByDescending{marketVolumeUsdt(it,currentMarkets)}
+            val batchSize=min(5,rankedMarkets.size)
+            val candidates=if(batchSize==0)emptyList() else (0 until batchSize).map{rankedMarkets[(scanOffset+it)%rankedMarkets.size]}
+            if(rankedMarkets.isNotEmpty())scanOffset=(scanOffset+batchSize)%rankedMarkets.size
             val found=withContext(Dispatchers.IO){
                 val out=mutableListOf<ScanPick>()
                 for(m in candidates){
@@ -281,6 +285,8 @@ private fun TradeMohammadApp(){
                             position=DemoPosition(selected,liveSignal.side,liveSignal.entry,liveSignal.stop,liveSignal.target,qty,learningFeatures)
                             speak("معامله دمو با دستور شما باز شد.")
                         }else speak("معامله باز نشد؛ داده بازار یا نرخ تبدیل تازه و معتبر نیست.")
+                    }else if(position==null&&s!=null&&s.side!="WAIT"){
+                        speak("داده قیمت تازه نیست؛ بعد از به‌روزرسانی بازار دوباره تلاش کن.")
                     }
                 })
                 1->MarketsScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},scanResults,scanUpdatedAtMillis)
@@ -400,7 +406,7 @@ private fun MarketsScreen(markets:List<Market>,selected:String,onSelect:(String)
         Card(colors=CardDefaults.cardColors(containerColor=Panel),modifier=Modifier.fillMaxWidth().padding(bottom=8.dp)){
             Column(Modifier.padding(10.dp)){
                 Text("فرصت‌های شناسایی‌شده",color=Gold,fontWeight=FontWeight.Bold,fontSize=13.sp)
-                Text("اسکن ۵ بازار پرحجم • "+if(scanUpdatedAtMillis>0L)"آخرین بررسی: "+formatCandleTime(scanUpdatedAtMillis/1000L) else "در انتظار نخستین بررسی",color=Muted,fontSize=9.sp)
+                Text("اسکن چرخشی بازارها • ۵ بازار در هر نوبت • "+if(scanUpdatedAtMillis>0L)"آخرین بررسی: "+formatCandleTime(scanUpdatedAtMillis/1000L) else "در انتظار نخستین بررسی",color=Muted,fontSize=9.sp)
                 if(scanResults.isEmpty())Text("فعلاً سیگنال واجد شرایطی پیدا نشده است.",color=Muted,fontSize=10.sp,modifier=Modifier.padding(top=6.dp))
                 scanResults.forEach{pick->
                     Row(Modifier.fillMaxWidth().clickable{onSelect(pick.symbol)}.padding(vertical=7.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
@@ -427,7 +433,7 @@ private fun MarketsScreen(markets:List<Market>,selected:String,onSelect:(String)
 @Composable
 private fun AnalysisScreen(symbol:String,signal:Signal?,candles:List<Candle>,timeframe:String,onTimeframe:(String)->Unit,speak:(String)->Unit){
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)){
-        Text("تحلیل تکنیکال",color=Gold,fontSize=19.sp,fontWeight=FontWeight.Bold);Text(symbol+" • داده OHLC نوبیتکس",color=Muted,fontSize=11.sp)
+        Text("تحلیل تکنیکال",color=Gold,fontSize=19.sp,fontWeight=FontWeight.Bold);Text(symbol+" • داده OHLC نوبیتکس"+(if(symbol.endsWith("IRT",true))" • قیمت API به ریال" else ""),color=Muted,fontSize=11.sp)
         Row(horizontalArrangement=Arrangement.spacedBy(4.dp),modifier=Modifier.padding(vertical=8.dp)){listOf("1","5","15").forEach{tf->FilterChip(selected=timeframe==tf,onClick={onTimeframe(tf)},label={Text(tf+" دقیقه")})}}
         TradingChart(candles,Modifier.fillMaxWidth().height(300.dp))
         Card(Modifier.fillMaxWidth().padding(top=10.dp),colors=CardDefaults.cardColors(containerColor=Panel)){
@@ -481,7 +487,7 @@ private fun SettingsScreen(owner:String,risk:Float,onRisk:(Float)->Unit,auto:Boo
             Text("سرعت صدا: "+String.format(Locale.US,"%.1f",rate),color=Gold);Slider(value=rate,onValueChange=onRate,valueRange=0.7f..1.3f)
             TextButton(onClick={speak("سلام "+owner+" جان. صدای برنامه آماده است.")}){Text("آزمایش صدا",color=Gold)}
         }}
-        Text("فقط معاملات شبیه‌سازی‌شده؛ هیچ سفارش واقعی یا دسترسی حساب صرافی وجود ندارد.",color=Muted,fontSize=11.sp)
+        Text("فقط معاملات شبیه‌سازی‌شده؛ هیچ سفارش واقعی یا دسترسی حساب صرافی وجود ندارد. اسکن و معامله خودکار فقط تا وقتی برنامه باز است فعال می‌ماند.",color=Muted,fontSize=11.sp)
     }
 }
 
@@ -542,7 +548,10 @@ private fun fetchMarkets():List<Market>{
             val parts=key.split("-");if(parts.size!=2)continue
             val symbol=(parts[0]+if(parts[1]=="rls")"IRT" else parts[1]).uppercase(Locale.ROOT)
             val price=item.optString("latest").toDoubleOrNull()?:item.optString("mark").toDoubleOrNull()?:continue
-            out.add(Market(symbol,key.uppercase(Locale.ROOT),price,item.optString("dayChange").toDoubleOrNull()?:0.0,item.optString("volumeDst").toDoubleOrNull()?:0.0))
+            if(!price.isFinite()||price<=0.0)continue
+            val change=item.optString("dayChange").toDoubleOrNull()?.takeIf{it.isFinite()}?:0.0
+            val volume=item.optString("volumeDst").toDoubleOrNull()?.takeIf{it.isFinite()&&it>=0.0}?:0.0
+            out.add(Market(symbol,key.uppercase(Locale.ROOT),price,change,volume))
         }
         out.sortedByDescending{marketVolumeUsdt(it,out)}
     }catch(_:Exception){emptyList()}
