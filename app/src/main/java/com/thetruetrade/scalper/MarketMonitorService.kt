@@ -168,6 +168,12 @@ class MarketMonitorService : Service() {
         }
     } catch (_: Exception) { null }
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        running = false
+        worker?.interrupt()
+        stopSelf(startId)
+    }
+
     override fun onDestroy() {
         running = false
         worker?.interrupt()
