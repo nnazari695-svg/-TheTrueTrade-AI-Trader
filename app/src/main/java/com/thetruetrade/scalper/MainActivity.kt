@@ -52,7 +52,7 @@ private val White = Color(0xFFE6E9EF)
 data class Market(val symbol:String,val label:String,val price:Double,val change:Double,val volume:Double)
 data class Candle(val time:Long,val open:Double,val high:Double,val low:Double,val close:Double,val volume:Double)
 data class Signal(val side:String,val score:Int,val entry:Double,val stop:Double,val target:Double,val reason:String)
-data class ScanPick(val symbol:String,val price:Double,val change:Double,val signal:Signal)
+data class ScanPick(val symbol:String,val price:Double,val change:Double,val signal:Signal,val candleTime:Long)
 data class DemoPosition(val symbol:String,val side:String,val entry:Double,val stop:Double,val target:Double,val quantity:Double,val features:List<Double> = emptyList(),val openedAtMillis:Long = System.currentTimeMillis())
 data class ClosedTrade(val symbol:String,val side:String,val entry:Double,val exit:Double,val pnl:Double,val closedAtMillis:Long = System.currentTimeMillis(),val durationMillis:Long = 0L,val feeUsdt:Double = 0.0)
 
@@ -140,7 +140,7 @@ private fun TradeMohammadApp(){
                     val five=fetchCandles(m.symbol,"5")
                     val fifteen=fetchCandles(m.symbol,"15")
                     val s=analyze(one,five,fifteen)
-                    if(s!=null&&s.side!="WAIT"&&s.score>=70)out.add(ScanPick(m.symbol,m.price,m.change,s))
+                    if(s!=null&&s.side!="WAIT"&&s.score>=70)out.add(ScanPick(m.symbol,m.price,m.change,s,fifteen.lastOrNull()?.time?:0L))
                 }
                 out.sortedByDescending{it.signal.score}
             }
@@ -148,7 +148,7 @@ private fun TradeMohammadApp(){
             // Auto-demo scans all selected candidates, not only the chart's current pair.
             val pick=found.firstOrNull{it.signal.score>=72}
             if(latestAuto&&latestPosition==null&&pick!=null){
-                val candleKey=pick.symbol+":"+pick.signal.side+":"+fetchCandles(pick.symbol,"15").lastOrNull()?.time
+                val candleKey=pick.symbol+":"+pick.signal.side+":"+pick.candleTime
                 if(candleKey!=latestSignalKey){
                     val quoteRate=quoteToUsdtRate(pick.symbol,currentMarkets)
                     if(quoteRate>0.0){
