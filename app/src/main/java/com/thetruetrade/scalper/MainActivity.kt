@@ -169,7 +169,8 @@ private fun TradeMohammadApp(){
         if(stopHit||targetHit){
             val pnlQuote=if(open.side=="LONG")(live-open.entry)*open.quantity else(open.entry-live)*open.quantity
             val quoteRate=quoteToUsdtRate(open.symbol,markets)
-            val pnl=if(quoteRate>0.0)pnlQuote/quoteRate else 0.0
+            if(quoteRate<=0.0)return@LaunchedEffect
+            val pnl=pnlQuote/quoteRate
             balance+=pnl
             if(open.features.isNotEmpty())learner.learn(open.features,pnl>0.0)
             history=listOf(ClosedTrade(open.symbol,open.side,open.entry,live,pnl))+history
@@ -468,12 +469,16 @@ private fun analyze(one:List<Candle>,five:List<Candle>,fifteen:List<Candle>):Sig
         else->"WAIT"
     }
     val score=when(side){
-        "LONG"->(65+if(bull)8 else 0+if(direction1==1)5 else 0).coerceIn(0,95)
-        "SHORT"->(65+if(bear)8 else 0+if(direction1==-1)5 else 0).coerceIn(0,95)
+        "LONG"->(65+(if(bull)8 else 0)+(if(direction1==1)5 else 0)).coerceIn(0,95)
+        "SHORT"->(65+(if(bear)8 else 0)+(if(direction1==-1)5 else 0)).coerceIn(0,95)
         else->40
     }
     val entry=last.close
-    val ranges=primary.takeLast(14).map{c->max(c.high-c.low,max(abs(c.high-(primary.getOrNull(primary.indexOf(c)-1)?.close?:c.close)),abs(c.low-(primary.getOrNull(primary.indexOf(c)-1)?.close?:c.close))))}
+    val recent=primary.takeLast(14)
+    val ranges=recent.mapIndexed{i,c->
+        val previousClose=if(i==0)c.close else recent[i-1].close
+        max(c.high-c.low,max(abs(c.high-previousClose),abs(c.low-previousClose)))
+    }
     val atr=ranges.average().coerceAtLeast(entry*0.001)
     val distance=atr*1.5
     val stop=if(side=="SHORT")entry+distance else entry-distance
