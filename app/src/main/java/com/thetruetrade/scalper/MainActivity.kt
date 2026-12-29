@@ -324,7 +324,7 @@ private fun TradeMohammadApp(){
                 1->MarketsScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},scanResults,scanUpdatedAtMillis)
                 2->AnalysisScreen(selected,signal,candles,timeframe,{timeframe=it;candles=emptyList()},{speak(it)})
                 3->ReportsScreen(balance,history,position)
-                else->SettingsScreen(owner,risk,{risk=it},autoDemo,{autoDemo=it},voiceOn,{voiceOn=it},speechRate,{speechRate=it},{speak(it)},learner.samples,if(learner.samples>0)learner.wins.toDouble()/learner.samples else 0.0,feePercent,{feePercent=it},slippagePercent,{slippagePercent=it})
+                else->SettingsScreen(owner,risk,{risk=it},autoDemo,{autoDemo=it},voiceOn,{voiceOn=it},speechRate,{speechRate=it},{speak(it)},learner.samples,if(learner.samples>0)learner.wins.toDouble()/learner.samples else 0.0,learner.validationSamples,learner.validationAccuracy,learner.isValidated,feePercent,{feePercent=it},slippagePercent,{slippagePercent=it})
             }
             NavigationBar(containerColor=Panel,contentColor=Gold,tonalElevation=0.dp){
                 val labels=listOf("نمودار","بازارها","تحلیل","گزارش","تنظیمات")
@@ -512,13 +512,14 @@ private fun ReportsScreen(balance:Double,history:List<ClosedTrade>,position:Demo
 }
 
 @Composable
-private fun SettingsScreen(owner:String,risk:Float,onRisk:(Float)->Unit,auto:Boolean,onAuto:(Boolean)->Unit,voice:Boolean,onVoice:(Boolean)->Unit,rate:Float,onRate:(Float)->Unit,speak:(String)->Unit,learningSamples:Int,learningWinRate:Double,feePercent:Float,onFee:(Float)->Unit,slippagePercent:Float,onSlippage:(Float)->Unit){
+private fun SettingsScreen(owner:String,risk:Float,onRisk:(Float)->Unit,auto:Boolean,onAuto:(Boolean)->Unit,voice:Boolean,onVoice:(Boolean)->Unit,rate:Float,onRate:(Float)->Unit,speak:(String)->Unit,learningSamples:Int,learningWinRate:Double,validationSamples:Int,validationAccuracy:Double,learningValidated:Boolean,feePercent:Float,onFee:(Float)->Unit,slippagePercent:Float,onSlippage:(Float)->Unit){
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text("تنظیمات",color=Gold,fontSize=19.sp,fontWeight=FontWeight.Bold);Text("نام صاحب برنامه: "+owner,color=White)
         Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
             Text("هوش مصنوعی یادگیرنده روی دستگاه",color=Gold,fontWeight=FontWeight.Bold)
-            Text("نمونه‌های آموزشی: "+learningSamples+" • نرخ برد ثبت‌شده: "+String.format(Locale.US,"%.1f%%",learningWinRate*100),color=White,fontSize=12.sp)
-            Text(if(learningSamples<30)"مدل پس از ثبت حداقل ۳۰ معامله دمو، به‌صورت آزمایشی در امتیازدهی اثر می‌گذارد." else "مدل از نتیجه معاملات دمو برای به‌روزرسانی وزن‌های خود استفاده می‌کند.",color=Muted,fontSize=10.sp)
+            Text("معاملات آموزشی: "+learningSamples+" • نرخ برد: "+String.format(Locale.US,"%.1f%%",learningWinRate*100),color=White,fontSize=12.sp)
+            Text("ارزیابی پیش‌بینی‌های قبلی: "+validationSamples+" • دقت اخیر: "+String.format(Locale.US,"%.1f%%",validationAccuracy*100),color=White,fontSize=12.sp)
+            Text(if(learningValidated)"مدل فقط پس از حداقل ۳۰ نمونه آموزشی، ۲۰ پیش‌بینی ارزیابی‌شده و دقت اخیر حداقل ۵۵٪ در امتیاز سیگنال اثر می‌گذارد." else "مدل فعلاً در حالت آزمایشی است و تا عبور از آزمون ارزیابی اخیر، امتیاز سیگنال را تغییر نمی‌دهد.",color=Muted,fontSize=10.sp)
         }}
         Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
             Text("ریسک هر معامله: "+String.format(Locale.US,"%.1f%%",risk),color=Gold);Slider(value=risk,onValueChange=onRisk,valueRange=0.25f..3f)
