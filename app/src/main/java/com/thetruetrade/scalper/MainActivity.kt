@@ -89,6 +89,8 @@ private fun TradeMohammadApp(){
     var lastAutoSignalKey by remember{mutableStateOf(prefs.getString("last_auto_signal_key","")?:"")}
     var voiceOn by remember{mutableStateOf(prefs.getBoolean("voice_on",true))}
     var speechRate by remember{mutableFloatStateOf(prefs.getFloat("speech_rate",1f).let{if(it.isFinite())it.coerceIn(0.7f,1.3f) else 1f})}
+    var feePercent by remember{mutableFloatStateOf(prefs.getFloat("fee_percent",0.1f).let{if(it.isFinite())it.coerceIn(0f,1f) else 0.1f})}
+    var slippagePercent by remember{mutableFloatStateOf(prefs.getFloat("slippage_percent",0.05f).let{if(it.isFinite())it.coerceIn(0f,0.5f) else 0.05f})}
     val tts=remember{mutableStateOf<TextToSpeech?>(null)}
     val latestPosition by rememberUpdatedState(position)
     val latestMarkets by rememberUpdatedState(markets)
@@ -120,6 +122,8 @@ private fun TradeMohammadApp(){
     LaunchedEffect(risk){prefs.edit().putFloat("risk",risk).apply()}
     LaunchedEffect(voiceOn){prefs.edit().putBoolean("voice_on",voiceOn).apply()}
     LaunchedEffect(speechRate){prefs.edit().putFloat("speech_rate",speechRate).apply()}
+    LaunchedEffect(feePercent){prefs.edit().putFloat("fee_percent",feePercent).apply()}
+    LaunchedEffect(slippagePercent){prefs.edit().putFloat("slippage_percent",slippagePercent).apply()}
 
 
     LaunchedEffect(Unit){
@@ -250,16 +254,21 @@ private fun TradeMohammadApp(){
             if(latestPosition?.openedAtMillis!=open.openedAtMillis)break
             val exitPrice=resolveDemoExitPrice(open,live,liveIsFresh,recent)
             if(exitPrice!=null){
-                val pnlQuote=if(open.side=="LONG")(exitPrice-open.entry)*open.quantity else(open.entry-exitPrice)*open.quantity
                 val quoteRate=quoteToUsdtRate(open.symbol,marketSnapshot)
                 if(quoteRate>0.0&&System.currentTimeMillis()-latestMarketUpdate<=30000L){
-                    val pnl=(pnlQuote/quoteRate).coerceAtLeast(-balance.coerceAtLeast(0.0))
-                    balance+=pnl
-                    if(open.features.isNotEmpty())learner.learn(open.features,pnl>0.0)
+                    // Apply adverse slippage to the exit fill, then charge both entry and exit fees.
+                    val slip=slippagePercent.toDouble()/100.0
+                    val modeledExit=if(open.side=="LONG")exitPrice*(1.0-slip) else exitPrice*(1.0+slip)
+                    val grossQuote=if(open.side=="LONG")(modeledExit-open.entry)*open.quantity else(open.entry-modeledExit)*open.quantity
+                    val grossPnl=grossQuote/quoteRate
+                    val feeUsdt=((open.entry*open.quantity+modeledExit*open.quantity)/quoteRate)*(feePercent.toDouble()/100.0)
+                    val netPnl=(grossPnl-feeUsdt).coerceAtLeast(-balance.coerceAtLeast(0.0))
+                    balance+=netPnl
+                    if(open.features.isNotEmpty())learner.learn(open.features,netPnl>0.0)
                     val closedAt=System.currentTimeMillis()
-                    history=(listOf(ClosedTrade(open.symbol,open.side,open.entry,exitPrice,pnl,closedAt,(closedAt-open.openedAtMillis).coerceAtLeast(0L),0.0))+history).take(500)
+                    history=(listOf(ClosedTrade(open.symbol,open.side,open.entry,modeledExit,grossPnl,closedAt,(closedAt-open.openedAtMillis).coerceAtLeast(0L),feeUsdt))+history).take(500)
                     position=null
-                    speak(if(pnl>=0)"معامله دمو با سود بسته شد." else "معامله دمو با ضرر بسته شد.")
+                    speak(if(netPnl>=0)"معامله دمو با سود خالص بسته شد." else "معامله دمو با زیان خالص بسته شد.")
                 }
             }
             delay(5000)
@@ -302,7 +311,7 @@ private fun TradeMohammadApp(){
                 1->MarketsScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},scanResults,scanUpdatedAtMillis)
                 2->AnalysisScreen(selected,signal,candles,timeframe,{timeframe=it;candles=emptyList()},{speak(it)})
                 3->ReportsScreen(balance,history,position)
-                else->SettingsScreen(owner,risk,{risk=it},autoDemo,{autoDemo=it},voiceOn,{voiceOn=it},speechRate,{speechRate=it},{speak(it)},learner.samples,if(learner.samples>0)learner.wins.toDouble()/learner.samples else 0.0)
+                else->SettingsScreen(owner,risk,{risk=it},autoDemo,{autoDemo=it},voiceOn,{voiceOn=it},speechRate,{speechRate=it},{speak(it)},learner.samples,if(learner.samples>0)learner.wins.toDouble()/learner.samples else 0.0,feePercent,{feePercent=it},slippagePercent,{slippagePercent=it})
             }
             NavigationBar(containerColor=Panel,contentColor=Gold,tonalElevation=0.dp){
                 val labels=listOf("نمودار","بازارها","تحلیل","گزارش","تنظیمات")
@@ -490,7 +499,7 @@ private fun ReportsScreen(balance:Double,history:List<ClosedTrade>,position:Demo
 }
 
 @Composable
-private fun SettingsScreen(owner:String,risk:Float,onRisk:(Float)->Unit,auto:Boolean,onAuto:(Boolean)->Unit,voice:Boolean,onVoice:(Boolean)->Unit,rate:Float,onRate:(Float)->Unit,speak:(String)->Unit,learningSamples:Int,learningWinRate:Double){
+private fun SettingsScreen(owner:String,risk:Float,onRisk:(Float)->Unit,auto:Boolean,onAuto:(Boolean)->Unit,voice:Boolean,onVoice:(Boolean)->Unit,rate:Float,onRate:(Float)->Unit,speak:(String)->Unit,learningSamples:Int,learningWinRate:Double,feePercent:Float,onFee:(Float)->Unit,slippagePercent:Float,onSlippage:(Float)->Unit){
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text("تنظیمات",color=Gold,fontSize=19.sp,fontWeight=FontWeight.Bold);Text("نام صاحب برنامه: "+owner,color=White)
         Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
@@ -501,6 +510,14 @@ private fun SettingsScreen(owner:String,risk:Float,onRisk:(Float)->Unit,auto:Boo
         Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
             Text("ریسک هر معامله: "+String.format(Locale.US,"%.1f%%",risk),color=Gold);Slider(value=risk,onValueChange=onRisk,valueRange=0.25f..3f)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("معامله خودکار دمو",color=White);Switch(checked=auto,onCheckedChange=onAuto)}
+        }}
+        Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
+            Text("هزینه‌های شبیه‌سازی",color=Gold,fontWeight=FontWeight.Bold)
+            Text("کارمزد هر سمت معامله: "+String.format(Locale.US,"%.2f%%",feePercent),color=White,fontSize=12.sp)
+            Slider(value=feePercent,onValueChange=onFee,valueRange=0f..1f)
+            Text("لغزش نامطلوب قیمت: "+String.format(Locale.US,"%.2f%%",slippagePercent),color=White,fontSize=12.sp)
+            Slider(value=slippagePercent,onValueChange=onSlippage,valueRange=0f..0.5f)
+            Text("این هزینه‌ها روی معاملات بعدی اعمال می‌شوند؛ مقدار واقعی کارمزد حساب نوبیتکس را وارد کن.",color=Muted,fontSize=10.sp)
         }}
         Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("اعلان صوتی",color=White);Switch(checked=voice,onCheckedChange=onVoice)}
