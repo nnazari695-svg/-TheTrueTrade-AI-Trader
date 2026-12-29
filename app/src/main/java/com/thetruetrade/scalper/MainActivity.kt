@@ -553,7 +553,9 @@ private fun loadHistory(raw:String?):List<ClosedTrade> = try{
 
 private fun fetchMarkets():List<Market>{
     return try{
-        val stats=JSONObject(httpGet("https://apiv2.nobitex.ir/market/stats")).optJSONObject("stats")?:return emptyList()
+        val response=JSONObject(httpGet("https://apiv2.nobitex.ir/market/stats"))
+        if(response.optString("status")!="ok")return emptyList()
+        val stats=response.optJSONObject("stats")?:return emptyList()
         val out=mutableListOf<Market>();val keys=stats.keys()
         while(keys.hasNext()){
             val key=keys.next();val item=stats.optJSONObject(key)?:continue
