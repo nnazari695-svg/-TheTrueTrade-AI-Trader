@@ -46,7 +46,7 @@ class AdaptiveLearningEngine(context: Context) {
     companion object {
         const val FEATURE_COUNT = 6
 
-        fun extract(one: List<Candle>, five: List<Candle>, fifteen: List<Candle>): List<Double> {
+        fun extract(one: List<Candle>, five: List<Candle>, fifteen: List<Candle>, side: String = "LONG"): List<Double> {
             if (one.size < 30 || five.size < 30 || fifteen.size < 30) return emptyList()
             val close = one.map { it.close }
             val last = close.last().coerceAtLeast(1e-12)
@@ -64,7 +64,9 @@ class AdaptiveLearningEngine(context: Context) {
                 val values = candles.map { it.close }
                 ((ema(values, 9) - ema(values, 21)) / values.last().coerceAtLeast(1e-12) * 100.0)
             }.average().coerceIn(-3.0, 3.0)
-            return listOf(trend, momentum, rsiFeature, volatility, volumeImpulse, mtf)
+            // Direction-normalize features for LONG and SHORT learning.
+            val direction = if (side == "SHORT") -1.0 else 1.0
+            return listOf(trend * direction, momentum * direction, rsiFeature * direction, volatility, volumeImpulse * direction, mtf * direction)
         }
 
         private fun ema(values: List<Double>, period: Int): Double {
