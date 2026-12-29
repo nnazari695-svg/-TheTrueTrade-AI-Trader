@@ -81,13 +81,13 @@ private fun TradeMohammadApp(){
     var connection by remember{mutableStateOf("اتصال به بازار…")}
     var tab by remember{mutableIntStateOf(0)}
     var autoDemo by remember{mutableStateOf(prefs.getBoolean("auto_demo",false))}
-    var risk by remember{mutableFloatStateOf(prefs.getFloat("risk",1f))}
-    var balance by remember{mutableDoubleStateOf(prefs.getString("demo_balance","1000.0")?.toDoubleOrNull()?:1000.0)}
+    var risk by remember{mutableFloatStateOf(prefs.getFloat("risk",1f).let{if(it.isFinite())it.coerceIn(0.25f,3f) else 1f})}
+    var balance by remember{mutableDoubleStateOf((prefs.getString("demo_balance","1000.0")?.toDoubleOrNull()?:1000.0).let{if(it.isFinite()&&it>=0.0)it else 1000.0})}
     var position by remember{mutableStateOf(loadPosition(prefs.getString("open_position",null)))}
     var history by remember{mutableStateOf(loadHistory(prefs.getString("trade_history",null)))}
     var lastAutoSignalKey by remember{mutableStateOf(prefs.getString("last_auto_signal_key","")?:"")}
     var voiceOn by remember{mutableStateOf(prefs.getBoolean("voice_on",true))}
-    var speechRate by remember{mutableFloatStateOf(prefs.getFloat("speech_rate",1f))}
+    var speechRate by remember{mutableFloatStateOf(prefs.getFloat("speech_rate",1f).let{if(it.isFinite())it.coerceIn(0.7f,1.3f) else 1f})}
     val tts=remember{mutableStateOf<TextToSpeech?>(null)}
     val latestPosition by rememberUpdatedState(position)
     val latestMarkets by rememberUpdatedState(markets)
@@ -227,14 +227,14 @@ private fun TradeMohammadApp(){
             if(latestPosition?.openedAtMillis!=open.openedAtMillis)break
             val marketSnapshot=latestMarkets
             val live=marketSnapshot.firstOrNull{it.symbol==open.symbol}?.price
-            if(live==null){delay(5000);continue}
+            val liveIsFresh=System.currentTimeMillis()-latestMarketUpdate<=15000L
             val openedSecond=open.openedAtMillis/1000L
             val nowSecond=System.currentTimeMillis()/1000L
             val firstFullMinute=((openedSecond+59L)/60L)*60L
             val recent=withContext(Dispatchers.IO){fetchCandles(open.symbol,"1").filter{it.time>=firstFullMinute&&it.time+60L<=nowSecond}}
             if(latestPosition?.openedAtMillis!=open.openedAtMillis)break
-            val stopNow=if(open.side=="LONG")live<=open.stop else live>=open.stop
-            val targetNow=if(open.side=="LONG")live>=open.target else live<=open.target
+            val stopNow=liveIsFresh&&live!=null&&(if(open.side=="LONG")live<=open.stop else live>=open.stop)
+            val targetNow=liveIsFresh&&live!=null&&(if(open.side=="LONG")live>=open.target else live<=open.target)
             val firstTouched=recent.firstOrNull{c->
                 if(open.side=="LONG")c.low<=open.stop||c.high>=open.target
                 else c.high>=open.stop||c.low<=open.target
@@ -248,11 +248,11 @@ private fun TradeMohammadApp(){
                 val pnlQuote=if(open.side=="LONG")(exitPrice-open.entry)*open.quantity else(open.entry-exitPrice)*open.quantity
                 val quoteRate=quoteToUsdtRate(open.symbol,marketSnapshot)
                 if(quoteRate>0.0&&System.currentTimeMillis()-latestMarketUpdate<=30000L){
-                    val pnl=pnlQuote/quoteRate
+                    val pnl=(pnlQuote/quoteRate).coerceAtLeast(-balance.coerceAtLeast(0.0))
                     balance+=pnl
                     if(open.features.isNotEmpty())learner.learn(open.features,pnl>0.0)
                     val closedAt=System.currentTimeMillis()
-                    history=listOf(ClosedTrade(open.symbol,open.side,open.entry,exitPrice,pnl,closedAt,(closedAt-open.openedAtMillis).coerceAtLeast(0L),0.0))+history
+                    history=(listOf(ClosedTrade(open.symbol,open.side,open.entry,exitPrice,pnl,closedAt,(closedAt-open.openedAtMillis).coerceAtLeast(0L),0.0))+history).take(500)
                     position=null
                     speak(if(pnl>=0)"معامله دمو با سود بسته شد." else "معامله دمو با ضرر بسته شد.")
                 }
@@ -518,23 +518,25 @@ private fun encodePosition(p:DemoPosition):String = JSONObject()
 private fun loadPosition(raw:String?):DemoPosition? = try{
     if(raw.isNullOrBlank()) null else JSONObject(raw).let{j->
         val a=j.optJSONArray("features")?:JSONArray()
-        DemoPosition(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
+        val p=DemoPosition(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
             j.getDouble("stop"),j.getDouble("target"),j.getDouble("quantity"),
             (0 until a.length()).map{a.getDouble(it)},j.optLong("openedAtMillis",System.currentTimeMillis()))
+        p.takeIf{it.symbol.isNotBlank()&&(it.side=="LONG"||it.side=="SHORT")&&it.entry.isFinite()&&it.stop.isFinite()&&it.target.isFinite()&&it.quantity.isFinite()&&it.entry>0.0&&it.stop>0.0&&it.target>0.0&&it.quantity>0.0&&it.features.all{v->v.isFinite()}&&if(it.side=="LONG")it.stop<it.entry&&it.target>it.entry else it.stop>it.entry&&it.target<it.entry}
     }
 }catch(_:Exception){null}
 
 private fun encodeHistory(items:List<ClosedTrade>):String = JSONArray().also{a->
-    items.forEach{t->a.put(JSONObject().put("symbol",t.symbol).put("side",t.side)
+    items.take(500).forEach{t->a.put(JSONObject().put("symbol",t.symbol).put("side",t.side)
         .put("entry",t.entry).put("exit",t.exit).put("pnl",t.pnl).put("closedAtMillis",t.closedAtMillis).put("durationMillis",t.durationMillis).put("feeUsdt",t.feeUsdt))}
 }.toString()
 
 private fun loadHistory(raw:String?):List<ClosedTrade> = try{
     if(raw.isNullOrBlank()) emptyList() else JSONArray(raw).let{a->
         (0 until a.length()).mapNotNull{i->try{a.getJSONObject(i).let{j->
-            ClosedTrade(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
+            val t=ClosedTrade(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
                 j.getDouble("exit"),j.getDouble("pnl"),j.optLong("closedAtMillis",0L),j.optLong("durationMillis",0L),j.optDouble("feeUsdt",0.0))
-        }}catch(_:Exception){null}}
+            t.takeIf{it.symbol.isNotBlank()&&(it.side=="LONG"||it.side=="SHORT")&&it.entry.isFinite()&&it.exit.isFinite()&&it.pnl.isFinite()&&it.feeUsdt.isFinite()&&it.entry>0.0&&it.exit>0.0&&it.feeUsdt>=0.0&&it.durationMillis>=0L}
+        }}catch(_:Exception){null}}.take(500)
     }
 }catch(_:Exception){emptyList()}
 
