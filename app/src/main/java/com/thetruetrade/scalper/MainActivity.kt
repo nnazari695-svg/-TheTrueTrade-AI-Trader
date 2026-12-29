@@ -57,8 +57,8 @@ private val White = Color(0xFFE6E9EF)
 data class Market(val symbol:String,val label:String,val price:Double,val change:Double,val volume:Double)
 data class Candle(val time:Long,val open:Double,val high:Double,val low:Double,val close:Double,val volume:Double)
 data class Signal(val side:String,val score:Int,val entry:Double,val stop:Double,val target:Double,val reason:String,val candleTime:Long=0L)
-data class ScanPick(val symbol:String,val price:Double,val change:Double,val signal:Signal,val candleTime:Long,val features:List<Double>)
-data class DemoPosition(val symbol:String,val side:String,val entry:Double,val stop:Double,val target:Double,val quantity:Double,val features:List<Double> = emptyList(),val openedAtMillis:Long = System.currentTimeMillis())
+data class ScanPick(val symbol:String,val price:Double,val change:Double,val signal:Signal,val candleTime:Long,val features:List<Double>,val modelPrediction:Double=0.5)
+data class DemoPosition(val symbol:String,val side:String,val entry:Double,val stop:Double,val target:Double,val quantity:Double,val features:List<Double> = emptyList(),val openedAtMillis:Long = System.currentTimeMillis(),val modelPrediction:Double=0.5)
 data class ClosedTrade(val symbol:String,val side:String,val entry:Double,val exit:Double,val pnl:Double,val closedAtMillis:Long = System.currentTimeMillis(),val durationMillis:Long = 0L,val feeUsdt:Double = 0.0)
 
 class MainActivity:ComponentActivity(){
@@ -209,8 +209,16 @@ private fun TradeMohammadApp(){
                     val five=fetchCandles(m.symbol,"5")
                     val fifteen=fetchCandles(m.symbol,"15")
                     val raw=analyze(one,five,fifteen)
-                    val s=raw?.let{rebaseSignal(it,m.price)}
-                    if(s!=null&&s.side!="WAIT"&&s.score>=70)out.add(ScanPick(m.symbol,m.price,m.change,s,s.candleTime,AdaptiveLearningEngine.extract(one,five,fifteen,s.side)))
+                    val base=raw?.let{rebaseSignal(it,m.price)}
+                    if(base!=null&&base.side!="WAIT"){
+                        val features=AdaptiveLearningEngine.extract(one,five,fifteen,base.side)
+                        val prediction=if(learner.isValidated&&features.isNotEmpty())learner.probability(features) else 0.5
+                        val scored=if(learner.isValidated&&features.isNotEmpty())base.copy(
+                            score=(base.score*0.65+prediction*100.0*0.35).toInt().coerceIn(0,100),
+                            reason=base.reason+" • اعتبارسنجی مدل "+String.format(Locale.US,"%.0f%%",learner.validationAccuracy*100)
+                        )else base
+                        if(scored.score>=70)out.add(ScanPick(m.symbol,m.price,m.change,scored,scored.candleTime,features,prediction))
+                    }
                 }
                 out.sortedByDescending{it.signal.score}
             }
@@ -228,7 +236,7 @@ private fun TradeMohammadApp(){
                     if(freshSignal!=null&&quoteRate>0.0){
                         val qty=calculateDemoQuantity(latestBalance,latestRisk.toDouble(),freshSignal.entry,freshSignal.stop,quoteRate)
                         if(qty>0.0){
-                            position=DemoPosition(pick.symbol,freshSignal.side,freshSignal.entry,freshSignal.stop,freshSignal.target,qty,pick.features)
+                            position=DemoPosition(pick.symbol,freshSignal.side,freshSignal.entry,freshSignal.stop,freshSignal.target,qty,pick.features,modelPrediction=pick.modelPrediction)
                             lastAutoSignalKey=candleKey
                             prefs.edit().putString("last_auto_signal_key",candleKey).apply()
                             speak("فرصت بازار پیدا شد. معامله دمو "+pick.signal.side+" روی "+pick.symbol+" باز شد.")
@@ -272,9 +280,9 @@ private fun TradeMohammadApp(){
                 val features=AdaptiveLearningEngine.extract(sets.first,sets.second,sets.third,adjustedRaw?.side?:"LONG")
                 learningFeatures=features
                 aiProbability=if(features.isNotEmpty())learner.probability(features) else 0.5
-                signal=if(adjustedRaw==null)null else if(learner.samples>=30) adjustedRaw.copy(
+                signal=if(adjustedRaw==null)null else if(learner.isValidated&&features.isNotEmpty()) adjustedRaw.copy(
                     score=(adjustedRaw.score*0.65+aiProbability*100.0*0.35).toInt().coerceIn(0,100),
-                    reason=adjustedRaw.reason+" • شاخص آزمایشی مدل "+String.format(Locale.US,"%.0f%%",aiProbability*100)
+                    reason=adjustedRaw.reason+" • دقت ارزیابی اخیر مدل "+String.format(Locale.US,"%.0f%%",learner.validationAccuracy*100)
                 ) else adjustedRaw
             }
             delay(45000)
@@ -301,7 +309,7 @@ private fun TradeMohammadApp(){
                         val quoteRate=quoteToUsdtRate(selected,markets)
                         val qty=calculateDemoQuantity(balance,risk.toDouble(),liveSignal.entry,liveSignal.stop,quoteRate)
                         if(qty>0.0){
-                            position=DemoPosition(selected,liveSignal.side,liveSignal.entry,liveSignal.stop,liveSignal.target,qty,learningFeatures)
+                            position=DemoPosition(selected,liveSignal.side,liveSignal.entry,liveSignal.stop,liveSignal.target,qty,learningFeatures,modelPrediction=if(learner.isValidated)aiProbability else 0.5)
                             val manualSignalKey=selected+":"+liveSignal.side+":"+liveSignal.candleTime
                             if(liveSignal.candleTime>0L){
                                 lastAutoSignalKey=manualSignalKey
@@ -555,14 +563,14 @@ private fun loadCandles(raw:String?):List<Candle> = try{
 private fun encodePosition(p:DemoPosition):String = JSONObject()
     .put("symbol",p.symbol).put("side",p.side).put("entry",p.entry).put("stop",p.stop)
     .put("target",p.target).put("quantity",p.quantity)
-    .put("features",JSONArray().also{a->p.features.forEach{a.put(it)}}).put("openedAtMillis",p.openedAtMillis).toString()
+    .put("features",JSONArray().also{a->p.features.forEach{a.put(it)}}).put("openedAtMillis",p.openedAtMillis).put("modelPrediction",p.modelPrediction).toString()
 
 private fun loadPosition(raw:String?):DemoPosition? = try{
     if(raw.isNullOrBlank()) null else JSONObject(raw).let{j->
         val a=j.optJSONArray("features")?:JSONArray()
         val p=DemoPosition(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
             j.getDouble("stop"),j.getDouble("target"),j.getDouble("quantity"),
-            (0 until a.length()).map{a.getDouble(it)},j.optLong("openedAtMillis",System.currentTimeMillis()))
+            (0 until a.length()).map{a.getDouble(it)},j.optLong("openedAtMillis",System.currentTimeMillis()),j.optDouble("modelPrediction",0.5))
         p.takeIf{it.symbol.isNotBlank()&&(it.side=="LONG"||it.side=="SHORT")&&it.entry.isFinite()&&it.stop.isFinite()&&it.target.isFinite()&&it.quantity.isFinite()&&it.entry>0.0&&it.stop>0.0&&it.target>0.0&&it.quantity>0.0&&it.features.all{v->v.isFinite()}&&(if(it.side=="LONG")it.stop<it.entry&&it.target>it.entry else it.stop>it.entry&&it.target<it.entry)}
     }
 }catch(_:Exception){null}
