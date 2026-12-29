@@ -120,6 +120,7 @@ private fun TradeMohammadApp(){
 
 
     LaunchedEffect(Unit){
+        var retryDelay=5000L
         while(isActive){
             val result=withContext(Dispatchers.IO){fetchMarkets()}
             if(result.isNotEmpty()){
@@ -127,8 +128,13 @@ private fun TradeMohammadApp(){
                 marketUpdatedAtMillis=System.currentTimeMillis()
                 if(result.none{it.symbol==selected})selected=result.first().symbol
                 connection="متصل • "+result.size+" بازار"
-            }else connection="اتصال برقرار نشد؛ تلاش مجدد"
-            delay(5000)
+                retryDelay=5000L
+                delay(5000)
+            }else{
+                connection="اتصال برقرار نشد؛ تلاش مجدد"
+                delay(retryDelay)
+                retryDelay=(retryDelay*2).coerceAtMost(60000L)
+            }
         }
     }
     // Controlled market scanner: rank by traded volume, then request OHLC only
@@ -274,7 +280,7 @@ private fun TradeMohammadApp(){
                 }
             }
             when(tab){
-                0->ChartScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},timeframe,{timeframe=it;candles=emptyList()},candles,signal,position,balance,autoDemo,{autoDemo=it},risk,{
+                0->ChartScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},timeframe,{timeframe=it;candles=emptyList()},candles,signal,position,balance,autoDemo,{autoDemo=it},risk,marketUpdatedAtMillis>0L&&System.currentTimeMillis()-marketUpdatedAtMillis<=15000L,{
                     val s=signal
                     if(position==null&&s!=null&&s.side!="WAIT"&&marketUpdatedAtMillis>0L&&System.currentTimeMillis()-marketUpdatedAtMillis<=15000L){
                         val currentPrice=markets.firstOrNull{it.symbol==selected}?.price?:s.entry
@@ -315,7 +321,7 @@ private fun TradeMohammadApp(){
 }
 
 @Composable
-private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->Unit,timeframe:String,onTimeframe:(String)->Unit,candles:List<Candle>,signal:Signal?,position:DemoPosition?,balance:Double,autoDemo:Boolean,onAuto:(Boolean)->Unit,risk:Float,onOpen:()->Unit){
+private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->Unit,timeframe:String,onTimeframe:(String)->Unit,candles:List<Candle>,signal:Signal?,position:DemoPosition?,balance:Double,autoDemo:Boolean,onAuto:(Boolean)->Unit,risk:Float,marketFresh:Boolean,onOpen:()->Unit){
     Column(Modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).background(Panel).padding(7.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             markets.take(20).forEach{m->Surface(color=if(m.symbol==selected)Color(0xFF3B321B)else Panel2,shape=RoundedCornerShape(7.dp),modifier=Modifier.clickable{onSelect(m.symbol)}){
@@ -356,7 +362,7 @@ private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("تحلیل چندتایم‌فریمی",color=White,fontWeight=FontWeight.Bold);SignalTag(signal?.side?:"WAIT")}
                     Text(signal?.reason?:"در حال دریافت داده‌های تحلیلی…",color=Muted,fontSize=11.sp,modifier=Modifier.padding(top=6.dp))
                     if(signal!=null){Text("امتیاز "+signal.score+"/100 • ورود "+formatPrice(signal.entry),color=Gold,fontSize=11.sp);Text("حد ضرر "+formatPrice(signal.stop)+" • حد سود "+formatPrice(signal.target),color=White,fontSize=11.sp)}
-                    Button(onClick=onOpen,enabled=signal!=null&&signal.side!="WAIT"&&position==null,modifier=Modifier.fillMaxWidth().padding(top=7.dp),colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Color.Black)){Text("باز کردن معامله دمو",fontWeight=FontWeight.Bold)}
+                    Button(onClick=onOpen,enabled=signal!=null&&signal.side!="WAIT"&&position==null&&marketFresh,modifier=Modifier.fillMaxWidth().padding(top=7.dp),colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Color.Black)){Text(if(marketFresh)"باز کردن معامله دمو" else "در انتظار قیمت زنده",fontWeight=FontWeight.Bold)}
                 }
             }
             Card(Modifier.fillMaxWidth().padding(horizontal=10.dp),colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(11.dp)){
@@ -411,7 +417,8 @@ private fun SmallMetric(label:String,value:String,modifier:Modifier=Modifier){
 @Composable
 private fun MarketsScreen(markets:List<Market>,selected:String,onSelect:(String)->Unit,scanResults:List<ScanPick>,scanUpdatedAtMillis:Long){
     Column(Modifier.fillMaxSize().padding(horizontal=12.dp)){
-        Text("بازارهای نوبیتکس",color=Gold,fontWeight=FontWeight.Bold,fontSize=18.sp,modifier=Modifier.padding(vertical=12.dp))
+        Text("بازارهای نوبیتکس",color=Gold,fontWeight=FontWeight.Bold,fontSize=18.sp,modifier=Modifier.padding(top=12.dp))
+        Text("قیمت جفت‌های RLS به ریال نمایش داده می‌شود.",color=Muted,fontSize=10.sp,modifier=Modifier.padding(bottom=8.dp))
         Card(colors=CardDefaults.cardColors(containerColor=Panel),modifier=Modifier.fillMaxWidth().padding(bottom=8.dp)){
             Column(Modifier.padding(10.dp)){
                 Text("فرصت‌های شناسایی‌شده",color=Gold,fontWeight=FontWeight.Bold,fontSize=13.sp)
@@ -557,7 +564,7 @@ private fun fetchMarkets():List<Market>{
             val key=keys.next();val item=stats.optJSONObject(key)?:continue
             if(key=="global"||item.optBoolean("isClosed",false))continue
             val parts=key.split("-");if(parts.size!=2)continue
-            val symbol=(parts[0]+if(parts[1]=="rls")"IRT" else parts[1]).uppercase(Locale.ROOT)
+            val symbol=(parts[0]+if(parts[1].equals("rls",true))"IRT" else parts[1]).uppercase(Locale.ROOT)
             val price=item.optString("latest").toDoubleOrNull()?:item.optString("mark").toDoubleOrNull()?:continue
             if(!price.isFinite()||price<=0.0)continue
             val change=item.optString("dayChange").toDoubleOrNull()?.takeIf{it.isFinite()}?:0.0
