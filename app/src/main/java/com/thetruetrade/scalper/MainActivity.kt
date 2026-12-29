@@ -496,7 +496,7 @@ private fun ReportsScreen(balance:Double,history:List<ClosedTrade>,position:Demo
         SmallMetric("موجودی",String.format(Locale.US,"%.2f USDT",balance),Modifier.fillMaxWidth().padding(top=10.dp))
         SmallMetric("معاملات بسته‌شده",history.size.toString(),Modifier.fillMaxWidth().padding(top=8.dp))
         SmallMetric("سود و زیان ثبت‌شده",String.format(Locale.US,"%+.2f USDT",history.sumOf{it.pnl-it.feeUsdt}),Modifier.fillMaxWidth().padding(top=8.dp))
-        Text("کارمزد و لغزش قیمت هنوز در شبیه‌سازی لحاظ نشده‌اند؛ این ارقام سود و زیان تخمینی قبل از هزینه‌ها هستند.",color=Muted,fontSize=10.sp,modifier=Modifier.padding(top=5.dp))
+        Text("سود و زیان خالص با کسر کارمزد و لغزش تنظیم‌شده محاسبه می‌شود؛ معاملات قدیمی‌تر ممکن است پیش از فعال شدن این تنظیمات ثبت شده باشند.",color=Muted,fontSize=10.sp,modifier=Modifier.padding(top=5.dp))
         SmallMetric("نرخ برد",if(history.isEmpty())"—" else String.format(Locale.US,"%.1f%%",history.count{it.pnl>0}.toDouble()/history.size*100),Modifier.fillMaxWidth().padding(top=8.dp))
         SmallMetric("میانگین هر معامله",if(history.isEmpty())"—" else String.format(Locale.US,"%+.2f USDT",history.sumOf{it.pnl-it.feeUsdt}/history.size),Modifier.fillMaxWidth().padding(top=8.dp))
         if(position!=null)Text("موقعیت باز: "+position.symbol+" / "+position.side+" • "+formatPrice(position.entry),color=Gold,modifier=Modifier.padding(top=12.dp))
