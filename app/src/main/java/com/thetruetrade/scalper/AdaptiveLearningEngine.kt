@@ -84,7 +84,9 @@ class AdaptiveLearningEngine(context: Context) {
             val changes = values.zipWithNext { a, b -> b - a }.takeLast(14)
             val gains = changes.filter { it > 0 }.sum() / 14.0
             val losses = -changes.filter { it < 0 }.sum() / 14.0
+            if (gains <= 1e-12 && losses <= 1e-12) return 50.0
             if (losses <= 1e-12) return 100.0
+            if (gains <= 1e-12) return 0.0
             return 100.0 - 100.0 / (1.0 + gains / losses)
         }
     }
