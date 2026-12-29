@@ -4,6 +4,7 @@ import android.content.Context
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
+import org.json.JSONArray
 
 /**
  * Small on-device online learner.
@@ -17,6 +18,28 @@ class AdaptiveLearningEngine(context: Context) {
         private set
     var wins: Int = prefs.getInt("wins", 0)
         private set
+
+    private val recentValidation = loadValidation()
+    val validationSamples: Int get() = synchronized(this) { recentValidation.size }
+    val validationAccuracy: Double get() = synchronized(this) {
+        if (recentValidation.isEmpty()) 0.0 else recentValidation.count { it }.toDouble() / recentValidation.size
+    }
+    val isValidated: Boolean get() = samples >= 30 && validationSamples >= 20 && validationAccuracy >= 0.55
+
+    private fun loadValidation(): MutableList<Boolean> = try {
+        val array = JSONArray(prefs.getString("validation_recent", "[]") ?: "[]")
+        (0 until array.length()).map { array.getBoolean(it) }.takeLast(50).toMutableList()
+    } catch (_: Exception) { mutableListOf() }
+
+    @Synchronized
+    fun recordOutcome(predictedProbability: Double, profitable: Boolean) {
+        if (!predictedProbability.isFinite() || predictedProbability !in 0.0..1.0) return
+        recentValidation.add((predictedProbability >= 0.5) == profitable)
+        while (recentValidation.size > 50) recentValidation.removeAt(0)
+        val encoded = JSONArray()
+        recentValidation.forEach { encoded.put(it) }
+        prefs.edit().putString("validation_recent", encoded.toString()).apply()
+    }
 
     @Synchronized
     fun probability(features: List<Double>): Double {
