@@ -379,17 +379,26 @@ private fun TradingChart(data:List<Candle>,modifier:Modifier=Modifier){
     }
     AndroidView(modifier=modifier.background(Color(0xFF0B0E11)),factory={
         WebView(context).apply{
+            tag=false to json
             setBackgroundColor(android.graphics.Color.rgb(11,14,17))
             settings.javaScriptEnabled=true
             settings.domStorageEnabled=true
             settings.loadsImagesAutomatically=false
             settings.setSupportZoom(false)
             webViewClient=object:WebViewClient(){
-                override fun onPageFinished(view:WebView,url:String){view.tag=true;view.evaluateJavascript("setCandles("+json+")",null)}
+                override fun onPageFinished(view:WebView,url:String){
+                    val latest=(view.tag as? Pair<*,*>)?.second as? String?: "[]"
+                    view.tag=true to latest
+                    view.evaluateJavascript("setCandles("+latest+")",null)
+                }
             }
             loadUrl("file:///android_asset/chart.html")
         }
-    },update={web->if(web.tag==true)web.evaluateJavascript("setCandles("+json+")",null)})
+    },update={web->
+        val loaded=(web.tag as? Pair<*,*>)?.first==true
+        web.tag=loaded to json
+        if(loaded)web.evaluateJavascript("setCandles("+json+")",null)
+    },onRelease={web->web.stopLoading();web.removeAllViews();web.destroy()})
 }
 
 @Composable
