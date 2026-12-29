@@ -1,0 +1,85 @@
+package com.thetruetrade.scalper
+
+import android.content.Context
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Small on-device online learner.
+ * It learns from closed DEMO trades only; it never sends orders or claims a pretrained model.
+ */
+class AdaptiveLearningEngine(context: Context) {
+    private val prefs = context.getSharedPreferences("trade_mohammad_learning_v1", Context.MODE_PRIVATE)
+    private val weights = DoubleArray(FEATURE_COUNT) { i -> prefs.getFloat("w_$i", 0f).toDouble() }
+    private var bias = prefs.getFloat("bias", 0f).toDouble()
+    var samples: Int = prefs.getInt("samples", 0)
+        private set
+    var wins: Int = prefs.getInt("wins", 0)
+        private set
+
+    @Synchronized
+    fun probability(features: List<Double>): Double {
+        if (features.size != FEATURE_COUNT) return 0.5
+        var z = bias
+        for (i in weights.indices) z += weights[i] * features[i].coerceIn(-3.0, 3.0)
+        return 1.0 / (1.0 + exp(-z.coerceIn(-20.0, 20.0)))
+    }
+
+    @Synchronized
+    fun learn(features: List<Double>, profitable: Boolean) {
+        if (features.size != FEATURE_COUNT || features.any { !it.isFinite() }) return
+        val x = features.map { it.coerceIn(-3.0, 3.0) }
+        val error = (if (profitable) 1.0 else 0.0) - probability(x)
+        val rate = 0.035 / (1.0 + samples / 250.0)
+        for (i in weights.indices) {
+            weights[i] = (weights[i] + rate * error * x[i] - 0.0008 * weights[i]).coerceIn(-4.0, 4.0)
+        }
+        bias = (bias + rate * error).coerceIn(-4.0, 4.0)
+        samples += 1
+        if (profitable) wins += 1
+        prefs.edit().putFloat("bias", bias.toFloat()).putInt("samples", samples)
+            .putInt("wins", wins).apply()
+        weights.forEachIndexed { i, value -> prefs.edit().putFloat("w_$i", value.toFloat()).apply() }
+    }
+
+    companion object {
+        const val FEATURE_COUNT = 6
+
+        fun extract(one: List<Candle>, five: List<Candle>, fifteen: List<Candle>): List<Double> {
+            if (one.size < 30 || five.size < 30 || fifteen.size < 30) return emptyList()
+            val close = one.map { it.close }
+            val last = close.last().coerceAtLeast(1e-12)
+            val fast = ema(close, 9)
+            val slow = ema(close, 21)
+            val trend = ((fast - slow) / last * 100.0).coerceIn(-3.0, 3.0)
+            val momentum = ((last / close[close.lastIndex - 3] - 1.0) * 100.0).coerceIn(-3.0, 3.0)
+            val rsiFeature = ((rsi(close) - 50.0) / 20.0).coerceIn(-3.0, 3.0)
+            val ranges = one.takeLast(14).map { (it.high - it.low) / it.close.coerceAtLeast(1e-12) * 100.0 }
+            val volatility = (ranges.average() / 2.0).coerceIn(0.0, 3.0)
+            val recentVolume = one.takeLast(5).map { it.volume }.average()
+            val baseVolume = one.dropLast(5).takeLast(20).map { it.volume }.average().coerceAtLeast(1e-12)
+            val volumeImpulse = ((recentVolume / baseVolume) - 1.0).coerceIn(-3.0, 3.0)
+            val mtf = listOf(five, fifteen).map { candles ->
+                val values = candles.map { it.close }
+                ((ema(values, 9) - ema(values, 21)) / values.last().coerceAtLeast(1e-12) * 100.0)
+            }.average().coerceIn(-3.0, 3.0)
+            return listOf(trend, momentum, rsiFeature, volatility, volumeImpulse, mtf)
+        }
+
+        private fun ema(values: List<Double>, period: Int): Double {
+            val k = 2.0 / (period + 1.0)
+            var value = values.take(period).average()
+            values.drop(period).forEach { value += (it - value) * k }
+            return value
+        }
+
+        private fun rsi(values: List<Double>): Double {
+            val changes = values.zipWithNext { a, b -> b - a }.takeLast(14)
+            val gains = changes.filter { it > 0 }.sum() / 14.0
+            val losses = -changes.filter { it < 0 }.sum() / 14.0
+            if (losses <= 1e-12) return 100.0
+            return 100.0 - 100.0 / (1.0 + gains / losses)
+        }
+    }
+}
