@@ -22,7 +22,7 @@ Android market terminal and paper-trading app for Nobitex.
 - Real-time candles and prices require an internet connection. Cached OHLC is historical data, not a live feed.
 - The chart fallback only changes rendering; it does not generate market data.
 - The scanner checks five markets per cycle and rotates through the eligible market list. It is not an instantaneous all-market scan.
-- When auto-demo is enabled or a position is open, a foreground data-sync service displays an ongoing notification to improve process priority. Android 15+ applies a six-hour-per-24-hour limit to data-sync foreground services, and battery policies can still interrupt work; this is not guaranteed unattended trading.
+- When a demo position is open, a foreground data-sync service independently checks its stop/target in the background and writes the settlement to local storage. Auto-demo scanning still runs in the app process and requires the app to remain active. Android 15+ applies a six-hour-per-24-hour limit to data-sync foreground services, and battery policies can still interrupt work; this is not guaranteed unattended trading.
 - Foreground monitoring is best-effort only. Android's foreground-service time limits and device-specific battery restrictions still apply.
 - GitHub Actions runs JUnit regression tests and builds a debug APK. Passing tests/build does not replace real-device and live-API testing.
 
