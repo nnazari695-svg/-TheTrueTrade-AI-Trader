@@ -3,7 +3,7 @@
 Android market terminal and paper-trading app for Nobitex.
 
 ## Current implementation
-- Real market statistics from Nobitex public API.
+- Real market statistics from Nobitex public API; open-position monitoring uses Nobitex public WebSocket ticker and 1m candle channels with REST fallback when the stream is stale.
 - Real OHLC candles from Nobitex UDF history for 1m, 5m and 15m; invalid and duplicate bars are rejected.
 - Up to 240 received candles per selected pair/timeframe are cached locally. When the connection fails, the app can show that exact previously received data and marks it as delayed; it never invents replacement prices.
 - TradingView Lightweight Charts is used when the CDN is reachable. A local Canvas renderer is the fallback and draws the same real/cached OHLC data. Fresh prices still require an internet connection to Nobitex.
