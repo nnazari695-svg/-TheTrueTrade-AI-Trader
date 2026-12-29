@@ -74,11 +74,13 @@ class MarketMonitorService : Service() {
                     stopSelf()
                     break
                 }
-                val position = parsePosition(raw) ?: run {
+                val parsedPosition = parsePosition(raw)
+                if (parsedPosition == null) {
                     prefs.edit().remove("open_position").apply()
                     stopSelf()
                     break
                 }
+                val position = parsedPosition
                 val now = System.currentTimeMillis()
                 if (now - lastMarketFetch >= 10000L) {
                     val received = fetchMarkets()
@@ -126,6 +128,7 @@ class MarketMonitorService : Service() {
                                 .remove("open_position")
                                 .apply()
                             if (position.features.isNotEmpty()) learner.learn(position.features, net > 0.0)
+                            sendBroadcast(Intent(ACTION_POSITION_CLOSED).setPackage(packageName))
                             stopSelf()
                             break
                         }
@@ -174,6 +177,7 @@ class MarketMonitorService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        const val ACTION_POSITION_CLOSED = "com.thetruetrade.scalper.POSITION_CLOSED"
         const val CHANNEL_ID = "trade_mohammad_monitor"
         const val NOTIFICATION_ID = 2401
     }
