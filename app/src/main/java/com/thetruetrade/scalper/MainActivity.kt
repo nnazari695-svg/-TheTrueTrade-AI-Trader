@@ -624,17 +624,23 @@ internal fun fetchMarkets():List<Market>{
 }
 
 internal fun fetchCandles(symbol:String,resolution:String):List<Candle>{
+    val to=System.currentTimeMillis()/1000L
+    val seconds=(resolution.toLongOrNull()?:15L)*60L
+    return fetchCandlesRange(symbol,resolution,to-seconds*240L,to)
+}
+
+internal fun fetchCandlesRange(symbol:String,resolution:String,from:Long,to:Long):List<Candle>{
+    if(from<=0L||to<=from)return emptyList()
     return try{
-        val to=System.currentTimeMillis()/1000;val sec=(resolution.toLongOrNull()?:15L)*60L;val from=to-sec*240L
         val url="https://apiv2.nobitex.ir/market/udf/history?symbol="+symbol+"&resolution="+resolution+"&from="+from+"&to="+to
         val j=JSONObject(httpGet(url));if(j.optString("s")!="ok")return emptyList()
         val t=j.optJSONArray("t")?:return emptyList();val o=j.optJSONArray("o")?:return emptyList();val h=j.optJSONArray("h")?:return emptyList();val l=j.optJSONArray("l")?:return emptyList();val c=j.optJSONArray("c")?:return emptyList();val v=j.optJSONArray("v")
-        val n=min(t.length(),min(o.length(),min(h.length(),min(l.length(),c.length()))));val out=ArrayList<Candle>(n)
+        val n=min(t.length(),min(o.length(),min(h.length(),min(l.length(),c.length()))));val out=ArrayList<Candle>(min(n,500))
         for(i in 0 until n){
             val candle=Candle(t.optLong(i),o.optDouble(i),h.optDouble(i),l.optDouble(i),c.optDouble(i),v?.optDouble(i)?:0.0)
-            if(candle.time>0L&&candle.time<=to&&candle.open.isFinite()&&candle.high.isFinite()&&candle.low.isFinite()&&candle.close.isFinite()&&candle.open>0.0&&candle.high>0.0&&candle.low>0.0&&candle.close>0.0&&candle.high>=max(candle.open,candle.close)&&candle.low<=min(candle.open,candle.close))out.add(candle.copy(volume=(candle.volume.takeIf{it.isFinite()&&it>=0.0}?:0.0)))
+            if(candle.time>=from&&candle.time<=to&&candle.time>0L&&candle.open.isFinite()&&candle.high.isFinite()&&candle.low.isFinite()&&candle.close.isFinite()&&candle.open>0.0&&candle.high>0.0&&candle.low>0.0&&candle.close>0.0&&candle.high>=max(candle.open,candle.close)&&candle.low<=min(candle.open,candle.close))out.add(candle.copy(volume=(candle.volume.takeIf{it.isFinite()&&it>=0.0}?:0.0)))
         }
-        out.distinctBy{it.time}.sortedBy{it.time}
+        out.distinctBy{it.time}.sortedBy{it.time}.takeLast(500)
     }catch(_:Exception){emptyList()}
 }
 
