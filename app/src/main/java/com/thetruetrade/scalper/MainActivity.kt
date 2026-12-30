@@ -312,8 +312,8 @@ private fun TradeMohammadApp(){
                         val currentPrice=markets.firstOrNull{it.symbol==selected}?.price?:s.entry
                         val liveSignal=applyEntrySlippage(rebaseSignal(s,currentPrice),slippagePercent.toDouble())
                         val quoteRate=quoteToUsdtRate(selected,markets)
-                        val qty=calculateDemoQuantity(balance,risk.toDouble(),liveSignal.entry,liveSignal.stop,quoteRate)
-                        if(qty>0.0){
+                        val qty=liveSignal?.let{calculateDemoQuantity(balance,risk.toDouble(),it.entry,it.stop,quoteRate)}?:0.0
+                        if(liveSignal!=null&&qty>0.0){
                             position=DemoPosition(selected,liveSignal.side,liveSignal.entry,liveSignal.stop,liveSignal.target,qty,learningFeatures,modelPrediction=if(learningFeatures.isNotEmpty())learner.probability(learningFeatures) else 0.5)
                             val manualSignalKey=selected+":"+liveSignal.side+":"+liveSignal.candleTime
                             if(liveSignal.candleTime>0L){
@@ -321,7 +321,7 @@ private fun TradeMohammadApp(){
                                 prefs.edit().putString("last_auto_signal_key",manualSignalKey).apply()
                             }
                             speak("معامله دمو با دستور شما باز شد.")
-                        }else speak("معامله باز نشد؛ داده بازار یا نرخ تبدیل تازه و معتبر نیست.")
+                        }else speak("معامله باز نشد؛ لغزش قیمت یا نرخ تبدیل، ورود امنی باقی نگذاشت.")
                     }else if(position==null&&s!=null&&s.side!="WAIT"){
                         speak("داده قیمت تازه نیست؛ بعد از به‌روزرسانی بازار دوباره تلاش کن.")
                     }
@@ -770,17 +770,20 @@ internal fun rebaseSignal(signal:Signal,currentPrice:Double):Signal{
 }
 internal fun learnerMayInfluence(samples:Int,validationSamples:Int,validationAccuracy:Double):Boolean = samples>=30&&validationSamples>=20&&validationAccuracy.isFinite()&&validationAccuracy>=0.55
 
-internal fun applyEntrySlippage(signal:Signal,slippagePercent:Double):Signal{
+internal fun applyEntrySlippage(signal:Signal,slippagePercent:Double):Signal?{
     if(!slippagePercent.isFinite()||slippagePercent<0.0||slippagePercent>5.0||
         !signal.entry.isFinite()||signal.entry<=0.0||
-        !signal.stop.isFinite()||!signal.target.isFinite())return signal
+        !signal.stop.isFinite()||!signal.target.isFinite())return null
     val fraction=slippagePercent/100.0
-    val adjustedEntry=if(signal.side=="LONG")signal.entry*(1.0+fraction)
-        else if(signal.side=="SHORT")signal.entry*(1.0-fraction) else return signal
-    val shift=adjustedEntry-signal.entry
-    val adjusted=signal.copy(entry=adjustedEntry,stop=signal.stop+shift,target=signal.target+shift)
-    return adjusted.takeIf{it.entry>0.0&&it.stop>0.0&&it.target>0.0&&
-        (if(it.side=="LONG")it.stop<it.entry&&it.target>it.entry else it.stop>it.entry&&it.target<it.entry)}?:signal
+    val adjustedEntry=when(signal.side){
+        "LONG"->signal.entry*(1.0+fraction)
+        "SHORT"->signal.entry*(1.0-fraction)
+        else->return null
+    }
+    // Stop and target remain at their strategy levels. Slippage changes the fill,
+    // not the planned exit orders; reject a fill that has already crossed either level.
+    return signal.copy(entry=adjustedEntry).takeIf{it.entry.isFinite()&&it.entry>0.0&&it.stop>0.0&&it.target>0.0&&
+        (if(it.side=="LONG")it.stop<it.entry&&it.target>it.entry else it.stop>it.entry&&it.target<it.entry)}
 }
 
 internal fun nextCompletedCandleCursor(currentFrom:Long,completed:List<Candle>):Long =
