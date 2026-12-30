@@ -291,6 +291,7 @@ class MarketMonitorService : Service() {
         running = false
         worker?.interrupt()
         worker = null
+        closeRealtime()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
