@@ -199,6 +199,19 @@ class TradingMathTest {
     }
 
     @Test
+    fun persistedDemoPositionRejectsInvalidTimestampAndPrediction() {
+        val valid = DemoPosition(
+            "BTCUSDT", "LONG", 100.0, 90.0, 120.0, 1.0,
+            openedAtMillis = 1_700_000_000_000L, modelPrediction = 0.7
+        )
+        assertTrue(isValidDemoPosition(valid))
+        assertEquals(false, isValidDemoPosition(valid.copy(openedAtMillis = 0L)))
+        assertEquals(false, isValidDemoPosition(valid.copy(modelPrediction = Double.NaN)))
+        assertEquals(false, isValidDemoPosition(valid.copy(modelPrediction = 1.1)))
+        assertEquals(false, isValidDemoPosition(valid.copy(features = listOf(1.0, 2.0))))
+    }
+
+    @Test
     fun invalidConversionPreventsTradeSizing() {
         assertEquals(0.0, calculateDemoQuantity(1000.0, 1.0, 100.0, 90.0, 0.0), 0.0)
     }
