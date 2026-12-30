@@ -137,7 +137,12 @@ private fun TradeMohammadApp(){
                     learner.reload()
                     balance=(prefs.getString("demo_balance","1000.0")?.toDoubleOrNull()?:1000.0).let{if(it.isFinite()&&it>=0.0)it else 1000.0}
                     position=loadPosition(prefs.getString("open_position",null))
-                    history=loadHistory(prefs.getString("trade_history",null))
+                    val updatedHistory=loadHistory(prefs.getString("trade_history",null))
+                    history=updatedHistory
+                    updatedHistory.lastOrNull()?.let { trade ->
+                        val result=when { trade.netPnlUsdt>0.0->"با سود"; trade.netPnlUsdt<0.0->"با زیان"; else->"بدون سود یا زیان" }
+                        speak("معامله دمو روی "+trade.symbol+" بسته شد. "+result+" خالص "+String.format(Locale.US,"%.2f",kotlin.math.abs(trade.netPnlUsdt))+" تتر.")
+                    }
                 }
             }
         }
