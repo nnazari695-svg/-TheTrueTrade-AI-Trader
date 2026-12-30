@@ -81,6 +81,8 @@ class MarketMonitorService : Service() {
         var latestMarkets = emptyList<Market>()
         var latestMarketFetch = 0L
         var latestCandles = emptyList<Candle>()
+        var nextCandleFrom = 0L
+        var historicalExitPrice: Double? = null
 
         while (running && !Thread.currentThread().isInterrupted) {
             try {
@@ -112,13 +114,27 @@ class MarketMonitorService : Service() {
                     }
                     lastMarketFetch = now
                 }
-                if (now - lastCandleFetch >= 60000L || latestCandles.isEmpty()) {
+                if (nextCandleFrom == 0L) {
                     val openedSecond = position.openedAtMillis / 1000L
+                    nextCandleFrom = ((openedSecond + 59L) / 60L) * 60L
+                }
+                if (now - lastCandleFetch >= 60000L || latestCandles.isEmpty()) {
                     val nowSecond = now / 1000L
-                    val firstFullMinute = ((openedSecond + 59L) / 60L) * 60L
-                    val restCandles = fetchCandles(position.symbol, "1")
-                        .filter { it.time >= firstFullMinute && it.time + 60L <= nowSecond }
-                    latestCandles = mergeCandles(latestCandles, restCandles)
+                    // Nobitex UDF returns at most 500 bars per request. Page from the
+                    // first full minute after entry so long-running positions don't lose
+                    // older stop/target touches when the latest 240 bars roll forward.
+                    val pageEnd = minOf(nowSecond, nextCandleFrom + 499L * 60L)
+                    if (pageEnd > nextCandleFrom) {
+                        val page = fetchCandlesRange(position.symbol, "1", nextCandleFrom, pageEnd)
+                        val completedPage = page.filter { it.time >= nextCandleFrom && it.time + 60L <= nowSecond }
+                        if (historicalExitPrice == null) {
+                            historicalExitPrice = resolveDemoExitPrice(position, null, false, completedPage)
+                        }
+                        if (page.isNotEmpty()) {
+                            latestCandles = mergeCandles(latestCandles, page)
+                            nextCandleFrom = page.last().time + 60L
+                        }
+                    }
                     lastCandleFetch = System.currentTimeMillis()
                 }
                 val wsCandles = synchronized(candleLock) { realtimeCandles.toList() }
@@ -129,7 +145,7 @@ class MarketMonitorService : Service() {
                     val live = if (wsFresh) realtimePrice else latestMarkets.firstOrNull { it.symbol == position.symbol }?.price
                     val completedCandles = latestCandles.filter { it.time + 60L <= System.currentTimeMillis() / 1000L }
                     val exit = if (manualCloseRequested) live?.takeIf { it.isFinite() && it > 0.0 }
-                        else resolveDemoExitPrice(position, live, wsFresh || restFresh, completedCandles)
+                        else historicalExitPrice ?: resolveDemoExitPrice(position, live, wsFresh || restFresh, completedCandles)
                     if (exit != null) {
                         val quoteRate = quoteToUsdtRate(position.symbol, latestMarkets)
                         if (quoteRate > 0.0) {
