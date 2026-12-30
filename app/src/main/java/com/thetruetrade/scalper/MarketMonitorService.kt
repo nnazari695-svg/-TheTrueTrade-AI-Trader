@@ -298,16 +298,7 @@ class MarketMonitorService : Service() {
             j.optDouble("modelPrediction", 0.5),
             j.optDouble("feePercentAtOpen", 0.1), j.optDouble("slippagePercentAtOpen", 0.05)
         )
-        p.takeIf {
-            it.symbol.isNotBlank() && (it.side == "LONG" || it.side == "SHORT") &&
-                it.entry.isFinite() && it.stop.isFinite() && it.target.isFinite() &&
-                it.quantity.isFinite() && it.entry > 0.0 && it.stop > 0.0 &&
-                it.target > 0.0 && it.quantity > 0.0 && it.feePercentAtOpen.isFinite() &&
-                it.feePercentAtOpen in 0.0..1.0 && it.slippagePercentAtOpen.isFinite() &&
-                it.slippagePercentAtOpen in 0.0..0.5 && it.features.all { v -> v.isFinite() } &&
-                (if (it.side == "LONG") it.stop < it.entry && it.target > it.entry
-                 else it.stop > it.entry && it.target < it.entry)
-        }
+        p.takeIf { isValidDemoPosition(it) }
     } catch (_: Exception) { null }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
