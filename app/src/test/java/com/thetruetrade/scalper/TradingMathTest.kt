@@ -99,8 +99,8 @@ class TradingMathTest {
         val result = calculateDemoSettlement(position, 110.0, 0.1, 0.5, 1.0)
         assertEquals(109.45, result.exitPrice, 0.000001)
         assertEquals(18.9, result.grossPnlUsdt, 0.000001)
-        assertEquals(0.419, result.feeUsdt, 0.000001)
-        assertEquals(18.481, result.netPnlUsdt, 0.000001)
+        assertEquals(0.4189, result.feeUsdt, 0.000001)
+        assertEquals(18.4811, result.netPnlUsdt, 0.000001)
     }
 
     @Test
@@ -109,6 +109,14 @@ class TradingMathTest {
         val result = calculateDemoSettlement(position, 90.0, 0.0, 1.0, 1.0)
         assertEquals(90.9, result.exitPrice, 0.000001)
         assertEquals(9.1, result.netPnlUsdt, 0.000001)
+    }
+
+    @Test
+    fun websocketCandleUpdateReplacesOlderRestCopy() {
+        val old = Candle(60L, 100.0, 105.0, 99.0, 102.0, 10.0)
+        val updated = Candle(60L, 100.0, 108.0, 99.0, 107.0, 15.0)
+        val next = Candle(120L, 107.0, 109.0, 106.0, 108.0, 5.0)
+        assertEquals(listOf(updated, next), mergeCandles(listOf(old), listOf(updated, next)))
     }
 
     @Test
