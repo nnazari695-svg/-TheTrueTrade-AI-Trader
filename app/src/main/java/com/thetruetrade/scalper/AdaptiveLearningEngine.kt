@@ -5,6 +5,16 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import org.json.JSONArray
+import org.json.JSONObject
+
+internal fun balancedClassificationAccuracy(samples: List<Pair<Double, Boolean>>): Double {
+    val profitable = samples.filter { it.second }
+    val unprofitable = samples.filter { !it.second }
+    if (profitable.isEmpty() || unprofitable.isEmpty()) return 0.0
+    val sensitivity = profitable.count { it.first >= 0.5 }.toDouble() / profitable.size
+    val specificity = unprofitable.count { it.first < 0.5 }.toDouble() / unprofitable.size
+    return (sensitivity + specificity) / 2.0
+}
 
 /**
  * Small on-device online learner.
@@ -14,31 +24,35 @@ class AdaptiveLearningEngine(context: Context) {
     private val prefs = context.getSharedPreferences("trade_mohammad_learning_v1", Context.MODE_PRIVATE)
     private val weights = DoubleArray(FEATURE_COUNT) { i -> prefs.getFloat("w_$i", 0f).toDouble() }
     private var bias = prefs.getFloat("bias", 0f).toDouble()
-    var samples: Int = prefs.getInt("samples", 0)
+    @Volatile var samples: Int = prefs.getInt("samples", 0)
         private set
-    var wins: Int = prefs.getInt("wins", 0)
+    @Volatile var wins: Int = prefs.getInt("wins", 0)
         private set
 
     private val recentValidation = loadValidation()
     val validationSamples: Int get() = synchronized(this) { recentValidation.size }
-    val validationAccuracy: Double get() = synchronized(this) {
-        if (recentValidation.isEmpty()) 0.0 else recentValidation.count { it }.toDouble() / recentValidation.size
-    }
+    val validationAccuracy: Double get() = synchronized(this) { balancedClassificationAccuracy(recentValidation) }
     val isValidated: Boolean get() = learnerMayInfluence(samples, validationSamples, validationAccuracy)
 
-    private fun loadValidation(): MutableList<Boolean> = try {
-        val array = JSONArray(prefs.getString("validation_recent", "[]") ?: "[]")
-        (0 until array.length()).map { array.getBoolean(it) }.takeLast(50).toMutableList()
+    private fun loadValidation(): MutableList<Pair<Double, Boolean>> = try {
+        val array = JSONArray(prefs.getString("validation_pairs", "[]") ?: "[]")
+        (0 until array.length()).mapNotNull { i ->
+            val item = array.optJSONObject(i) ?: return@mapNotNull null
+            val prediction = item.optDouble("prediction", Double.NaN)
+            if (prediction.isFinite() && prediction in 0.0..1.0) prediction to item.optBoolean("profitable") else null
+        }.takeLast(50).toMutableList()
     } catch (_: Exception) { mutableListOf() }
 
     @Synchronized
     fun recordOutcome(predictedProbability: Double, profitable: Boolean) {
         if (!predictedProbability.isFinite() || predictedProbability !in 0.0..1.0) return
-        recentValidation.add((predictedProbability >= 0.5) == profitable)
+        recentValidation.add(predictedProbability to profitable)
         while (recentValidation.size > 50) recentValidation.removeAt(0)
         val encoded = JSONArray()
-        recentValidation.forEach { encoded.put(it) }
-        prefs.edit().putString("validation_recent", encoded.toString()).apply()
+        recentValidation.forEach { (prediction, outcome) ->
+            encoded.put(JSONObject().put("prediction", prediction).put("profitable", outcome))
+        }
+        prefs.edit().putString("validation_pairs", encoded.toString()).apply()
     }
 
     @Synchronized
