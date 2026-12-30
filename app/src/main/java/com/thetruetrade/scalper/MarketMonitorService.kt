@@ -202,8 +202,10 @@ class MarketMonitorService : Service() {
                                 .putString("trade_history", history.toString())
                                 .remove("open_position")
                                 .apply()
-                            learner.recordOutcome(position.modelPrediction, net > 0.0)
-                            if (position.features.isNotEmpty()) learner.learn(position.features, net > 0.0)
+                            if (position.features.size == AdaptiveLearningEngine.FEATURE_COUNT) {
+                                learner.recordOutcome(position.modelPrediction, net > 0.0)
+                                learner.learn(position.features, net > 0.0)
+                            }
                             if (manualCloseForPosition) manualCloseTargetKey = null
                             sendBroadcast(Intent(ACTION_POSITION_CLOSED).setPackage(packageName))
                             stopSelf()
