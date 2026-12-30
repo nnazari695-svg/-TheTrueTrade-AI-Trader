@@ -58,8 +58,8 @@ data class Market(val symbol:String,val label:String,val price:Double,val change
 data class Candle(val time:Long,val open:Double,val high:Double,val low:Double,val close:Double,val volume:Double)
 data class Signal(val side:String,val score:Int,val entry:Double,val stop:Double,val target:Double,val reason:String,val candleTime:Long=0L)
 data class ScanPick(val symbol:String,val price:Double,val change:Double,val signal:Signal,val candleTime:Long,val features:List<Double>,val modelPrediction:Double=0.5)
-data class DemoPosition(val symbol:String,val side:String,val entry:Double,val stop:Double,val target:Double,val quantity:Double,val features:List<Double> = emptyList(),val openedAtMillis:Long = System.currentTimeMillis(),val modelPrediction:Double=0.5)
-data class ClosedTrade(val symbol:String,val side:String,val entry:Double,val exit:Double,val pnl:Double,val closedAtMillis:Long = System.currentTimeMillis(),val durationMillis:Long = 0L,val feeUsdt:Double = 0.0)
+data class DemoPosition(val symbol:String,val side:String,val entry:Double,val stop:Double,val target:Double,val quantity:Double,val features:List<Double> = emptyList(),val openedAtMillis:Long = System.currentTimeMillis(),val modelPrediction:Double=0.5,val feePercentAtOpen:Double=Double.NaN,val slippagePercentAtOpen:Double=Double.NaN)
+data class ClosedTrade(val symbol:String,val side:String,val entry:Double,val exit:Double,val pnl:Double,val closedAtMillis:Long = System.currentTimeMillis(),val durationMillis:Long = 0L,val feeUsdt:Double = 0.0,val netPnlUsdt:Double=Double.NaN)
 
 class MainActivity:ComponentActivity(){
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{TradeMohammadApp()}}
@@ -241,7 +241,7 @@ private fun TradeMohammadApp(){
                     if(freshSignal!=null&&quoteRate>0.0){
                         val qty=calculateDemoQuantity(latestBalance,latestRisk.toDouble(),freshSignal.entry,freshSignal.stop,quoteRate)
                         if(qty>0.0){
-                            position=DemoPosition(pick.symbol,freshSignal.side,freshSignal.entry,freshSignal.stop,freshSignal.target,qty,pick.features,modelPrediction=pick.modelPrediction)
+                            position=DemoPosition(pick.symbol,freshSignal.side,freshSignal.entry,freshSignal.stop,freshSignal.target,qty,pick.features,modelPrediction=pick.modelPrediction,feePercentAtOpen=prefs.getFloat("fee_percent",0.1f).toDouble().coerceIn(0.0,1.0),slippagePercentAtOpen=latestSlippage.toDouble().coerceIn(0.0,0.5))
                             lastAutoSignalKey=candleKey
                             prefs.edit().putString("last_auto_signal_key",candleKey).apply()
                             speak("فرصت بازار پیدا شد. معامله دمو "+pick.signal.side+" روی "+pick.symbol+" باز شد.")
@@ -314,7 +314,7 @@ private fun TradeMohammadApp(){
                         val quoteRate=quoteToUsdtRate(selected,markets)
                         val qty=liveSignal?.let{calculateDemoQuantity(balance,risk.toDouble(),it.entry,it.stop,quoteRate)}?:0.0
                         if(liveSignal!=null&&qty>0.0){
-                            position=DemoPosition(selected,liveSignal.side,liveSignal.entry,liveSignal.stop,liveSignal.target,qty,learningFeatures,modelPrediction=if(learningFeatures.isNotEmpty())learner.probability(learningFeatures) else 0.5)
+                            position=DemoPosition(selected,liveSignal.side,liveSignal.entry,liveSignal.stop,liveSignal.target,qty,learningFeatures,modelPrediction=if(learningFeatures.isNotEmpty())learner.probability(learningFeatures) else 0.5,feePercentAtOpen=feePercent.toDouble().coerceIn(0.0,1.0),slippagePercentAtOpen=slippagePercent.toDouble().coerceIn(0.0,0.5))
                             val manualSignalKey=selected+":"+liveSignal.side+":"+liveSignal.candleTime
                             if(liveSignal.candleTime>0L){
                                 lastAutoSignalKey=manualSignalKey
@@ -511,16 +511,16 @@ private fun ReportsScreen(balance:Double,history:List<ClosedTrade>,position:Demo
         Text("گزارش معاملات دمو",color=Gold,fontSize=18.sp,fontWeight=FontWeight.Bold)
         SmallMetric("موجودی",String.format(Locale.US,"%.2f USDT",balance),Modifier.fillMaxWidth().padding(top=10.dp))
         SmallMetric("معاملات بسته‌شده",history.size.toString(),Modifier.fillMaxWidth().padding(top=8.dp))
-        SmallMetric("سود و زیان ثبت‌شده",String.format(Locale.US,"%+.2f USDT",history.sumOf{it.pnl-it.feeUsdt}),Modifier.fillMaxWidth().padding(top=8.dp))
+        SmallMetric("سود و زیان ثبت‌شده",String.format(Locale.US,"%+.2f USDT",history.sumOf{if(it.netPnlUsdt.isFinite())it.netPnlUsdt else it.pnl-it.feeUsdt}),Modifier.fillMaxWidth().padding(top=8.dp))
         Text("سود و زیان خالص با کسر کارمزد و لغزش تنظیم‌شده محاسبه می‌شود؛ معاملات قدیمی‌تر ممکن است پیش از فعال شدن این تنظیمات ثبت شده باشند.",color=Muted,fontSize=10.sp,modifier=Modifier.padding(top=5.dp))
-        SmallMetric("نرخ برد",if(history.isEmpty())"—" else String.format(Locale.US,"%.1f%%",history.count{it.pnl-it.feeUsdt>0}.toDouble()/history.size*100),Modifier.fillMaxWidth().padding(top=8.dp))
-        SmallMetric("میانگین هر معامله",if(history.isEmpty())"—" else String.format(Locale.US,"%+.2f USDT",history.sumOf{it.pnl-it.feeUsdt}/history.size),Modifier.fillMaxWidth().padding(top=8.dp))
+        SmallMetric("نرخ برد",if(history.isEmpty())"—" else String.format(Locale.US,"%.1f%%",history.count{(if(it.netPnlUsdt.isFinite())it.netPnlUsdt else it.pnl-it.feeUsdt)>0}.toDouble()/history.size*100),Modifier.fillMaxWidth().padding(top=8.dp))
+        SmallMetric("میانگین هر معامله",if(history.isEmpty())"—" else String.format(Locale.US,"%+.2f USDT",history.sumOf{if(it.netPnlUsdt.isFinite())it.netPnlUsdt else it.pnl-it.feeUsdt}/history.size),Modifier.fillMaxWidth().padding(top=8.dp))
         if(position!=null)Text("موقعیت باز: "+position.symbol+" / "+position.side+" • "+formatPrice(position.entry),color=Gold,modifier=Modifier.padding(top=12.dp))
         Text("تاریخچه ذخیره‌شده معاملات",color=White,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=16.dp,bottom=8.dp))
         LazyColumn(verticalArrangement=Arrangement.spacedBy(6.dp)){
             items(history){t->Row(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(8.dp)).padding(11.dp),horizontalArrangement=Arrangement.SpaceBetween){
                 Column(Modifier.weight(1f)){Text(t.symbol+" • "+t.side,color=White,fontWeight=FontWeight.Bold);Text("ورود "+formatPrice(t.entry)+" / خروج "+formatPrice(t.exit),color=Muted,fontSize=10.sp);Text("زمان: "+if(t.closedAtMillis>0)java.text.SimpleDateFormat("yyyy/MM/dd HH:mm",Locale.getDefault()).format(java.util.Date(t.closedAtMillis)) else "قدیمی",color=Muted,fontSize=9.sp);Text("مدت: "+formatDuration(t.durationMillis),color=Muted,fontSize=9.sp)}
-                Text(String.format(Locale.US,"%+.2f USDT",t.pnl-t.feeUsdt),color=if(t.pnl-t.feeUsdt>=0)Green else Red,fontWeight=FontWeight.Bold)
+                Text(String.format(Locale.US,"%+.2f USDT",if(t.netPnlUsdt.isFinite())t.netPnlUsdt else t.pnl-t.feeUsdt),color=if(t.pnl-t.feeUsdt>=0)Green else Red,fontWeight=FontWeight.Bold)
             }}
         }
     }
@@ -579,28 +579,28 @@ private fun loadCandles(raw:String?):List<Candle> = try{
 private fun encodePosition(p:DemoPosition):String = JSONObject()
     .put("symbol",p.symbol).put("side",p.side).put("entry",p.entry).put("stop",p.stop)
     .put("target",p.target).put("quantity",p.quantity)
-    .put("features",JSONArray().also{a->p.features.forEach{a.put(it)}}).put("openedAtMillis",p.openedAtMillis).put("modelPrediction",p.modelPrediction).toString()
+    .put("features",JSONArray().also{a->p.features.forEach{a.put(it)}}).put("openedAtMillis",p.openedAtMillis).put("modelPrediction",p.modelPrediction).put("feePercentAtOpen",p.feePercentAtOpen).put("slippagePercentAtOpen",p.slippagePercentAtOpen).toString()
 
 private fun loadPosition(raw:String?):DemoPosition? = try{
     if(raw.isNullOrBlank()) null else JSONObject(raw).let{j->
         val a=j.optJSONArray("features")?:JSONArray()
         val p=DemoPosition(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
             j.getDouble("stop"),j.getDouble("target"),j.getDouble("quantity"),
-            (0 until a.length()).map{a.getDouble(it)},j.optLong("openedAtMillis",System.currentTimeMillis()),j.optDouble("modelPrediction",0.5))
+            (0 until a.length()).map{a.getDouble(it)},j.optLong("openedAtMillis",System.currentTimeMillis()),j.optDouble("modelPrediction",0.5),j.optDouble("feePercentAtOpen",Double.NaN),j.optDouble("slippagePercentAtOpen",Double.NaN))
         p.takeIf{it.symbol.isNotBlank()&&(it.side=="LONG"||it.side=="SHORT")&&it.entry.isFinite()&&it.stop.isFinite()&&it.target.isFinite()&&it.quantity.isFinite()&&it.entry>0.0&&it.stop>0.0&&it.target>0.0&&it.quantity>0.0&&it.features.all{v->v.isFinite()}&&(if(it.side=="LONG")it.stop<it.entry&&it.target>it.entry else it.stop>it.entry&&it.target<it.entry)}
     }
 }catch(_:Exception){null}
 
 private fun encodeHistory(items:List<ClosedTrade>):String = JSONArray().also{a->
     items.take(500).forEach{t->a.put(JSONObject().put("symbol",t.symbol).put("side",t.side)
-        .put("entry",t.entry).put("exit",t.exit).put("pnl",t.pnl).put("closedAtMillis",t.closedAtMillis).put("durationMillis",t.durationMillis).put("feeUsdt",t.feeUsdt))}
+        .put("entry",t.entry).put("exit",t.exit).put("pnl",t.pnl).put("closedAtMillis",t.closedAtMillis).put("durationMillis",t.durationMillis).put("feeUsdt",t.feeUsdt).put("netPnlUsdt",t.netPnlUsdt))}
 }.toString()
 
 private fun loadHistory(raw:String?):List<ClosedTrade> = try{
     if(raw.isNullOrBlank()) emptyList() else JSONArray(raw).let{a->
         (0 until a.length()).mapNotNull{i->try{a.getJSONObject(i).let{j->
             val t=ClosedTrade(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
-                j.getDouble("exit"),j.getDouble("pnl"),j.optLong("closedAtMillis",0L),j.optLong("durationMillis",0L),j.optDouble("feeUsdt",0.0))
+                j.getDouble("exit"),j.getDouble("pnl"),j.optLong("closedAtMillis",0L),j.optLong("durationMillis",0L),j.optDouble("feeUsdt",0.0),j.optDouble("netPnlUsdt",Double.NaN))
             t.takeIf{it.symbol.isNotBlank()&&(it.side=="LONG"||it.side=="SHORT")&&it.entry.isFinite()&&it.exit.isFinite()&&it.pnl.isFinite()&&it.feeUsdt.isFinite()&&it.entry>0.0&&it.exit>0.0&&it.feeUsdt>=0.0&&it.durationMillis>=0L}
         }}catch(_:Exception){null}}.take(500)
     }
@@ -688,12 +688,7 @@ private fun analyze(one:List<Candle>,five:List<Candle>,fifteen:List<Candle>):Sig
         else->40
     }
     val entry=last.close
-    val recent=primary.takeLast(14)
-    val ranges=recent.mapIndexed{i,c->
-        val previousClose=if(i==0)c.close else recent[i-1].close
-        max(c.high-c.low,max(abs(c.high-previousClose),abs(c.low-previousClose)))
-    }
-    val atr=ranges.average().coerceAtLeast(entry*0.001)
+    val atr=(averageTrueRange(primary,14)?:return null).coerceAtLeast(entry*0.001)
     val distance=atr*1.5
     val stop=if(side=="SHORT")entry+distance else entry-distance
     val target=if(side=="SHORT")entry-distance*2 else entry+distance*2
@@ -706,14 +701,33 @@ internal fun closedCandles(candles:List<Candle>,intervalMinutes:Long,nowSeconds:
     val last=candles.last()
     return if(last.time+intervalMinutes*60L<=nowSeconds)candles else candles.dropLast(1)
 }
+internal fun averageTrueRange(candles:List<Candle>,period:Int=14):Double?{
+    if(period<=0||candles.size<period+1)return null
+    val start=candles.size-period
+    var total=0.0
+    for(i in start until candles.size){
+        val current=candles[i];val previousClose=candles[i-1].close
+        if(!current.high.isFinite()||!current.low.isFinite()||!previousClose.isFinite())return null
+        val trueRange=max(current.high-current.low,max(abs(current.high-previousClose),abs(current.low-previousClose)))
+        if(!trueRange.isFinite()||trueRange<0.0)return null
+        total+=trueRange
+    }
+    return (total/period).takeIf{it.isFinite()&&it>0.0}
+}
+
 internal fun rsi(values:List<Double>):Double{
-    val d=values.zipWithNext{a,b->b-a}.takeLast(14)
-    val gains=d.filter{it>0}.sum()/14.0
-    val losses=-d.filter{it<0}.sum()/14.0
-    if(gains<=1e-12&&losses<=1e-12)return 50.0
-    if(losses<=1e-12)return 100.0
-    if(gains<=1e-12)return 0.0
-    val rs=gains/losses
+    val changes=values.zipWithNext{a,b->b-a}
+    if(changes.size<14||changes.any{!it.isFinite()})return 50.0
+    var averageGain=changes.take(14).sumOf{max(it,0.0)}/14.0
+    var averageLoss=changes.take(14).sumOf{max(-it,0.0)}/14.0
+    for(change in changes.drop(14)){
+        averageGain=(averageGain*13.0+max(change,0.0))/14.0
+        averageLoss=(averageLoss*13.0+max(-change,0.0))/14.0
+    }
+    if(averageGain<=1e-12&&averageLoss<=1e-12)return 50.0
+    if(averageLoss<=1e-12)return 100.0
+    if(averageGain<=1e-12)return 0.0
+    val rs=averageGain/averageLoss
     return 100.0-100.0/(1.0+rs)
 }
 private fun marketVolumeUsdt(market:Market,markets:List<Market>):Double{
