@@ -102,6 +102,7 @@ private fun TradeMohammadApp(){
     val latestAuto by rememberUpdatedState(autoDemo)
     val latestRisk by rememberUpdatedState(risk)
     val latestSlippage by rememberUpdatedState(slippagePercent)
+    val latestFee by rememberUpdatedState(feePercent)
     val latestBalance by rememberUpdatedState(balance)
     val latestSignalKey by rememberUpdatedState(lastAutoSignalKey)
     val latestSelected by rememberUpdatedState(selected)
@@ -241,7 +242,7 @@ private fun TradeMohammadApp(){
                     if(freshSignal!=null&&quoteRate>0.0){
                         val qty=calculateDemoQuantity(latestBalance,latestRisk.toDouble(),freshSignal.entry,freshSignal.stop,quoteRate)
                         if(qty>0.0){
-                            position=DemoPosition(pick.symbol,freshSignal.side,freshSignal.entry,freshSignal.stop,freshSignal.target,qty,pick.features,modelPrediction=pick.modelPrediction,feePercentAtOpen=prefs.getFloat("fee_percent",0.1f).toDouble().coerceIn(0.0,1.0),slippagePercentAtOpen=latestSlippage.toDouble().coerceIn(0.0,0.5))
+                            position=DemoPosition(pick.symbol,freshSignal.side,freshSignal.entry,freshSignal.stop,freshSignal.target,qty,pick.features,modelPrediction=pick.modelPrediction,feePercentAtOpen=latestFee.toDouble().coerceIn(0.0,1.0),slippagePercentAtOpen=latestSlippage.toDouble().coerceIn(0.0,0.5))
                             lastAutoSignalKey=candleKey
                             prefs.edit().putString("last_auto_signal_key",candleKey).apply()
                             speak("فرصت بازار پیدا شد. معامله دمو "+pick.signal.side+" روی "+pick.symbol+" باز شد.")
@@ -587,7 +588,7 @@ private fun loadPosition(raw:String?):DemoPosition? = try{
         val p=DemoPosition(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
             j.getDouble("stop"),j.getDouble("target"),j.getDouble("quantity"),
             (0 until a.length()).map{a.getDouble(it)},j.optLong("openedAtMillis",System.currentTimeMillis()),j.optDouble("modelPrediction",0.5),j.optDouble("feePercentAtOpen",0.1),j.optDouble("slippagePercentAtOpen",0.05))
-        p.takeIf{it.symbol.isNotBlank()&&(it.side=="LONG"||it.side=="SHORT")&&it.entry.isFinite()&&it.stop.isFinite()&&it.target.isFinite()&&it.quantity.isFinite()&&it.entry>0.0&&it.stop>0.0&&it.target>0.0&&it.quantity>0.0&&it.features.all{v->v.isFinite()}&&(if(it.side=="LONG")it.stop<it.entry&&it.target>it.entry else it.stop>it.entry&&it.target<it.entry)}
+        p.takeIf{it.symbol.isNotBlank()&&(it.side=="LONG"||it.side=="SHORT")&&it.entry.isFinite()&&it.stop.isFinite()&&it.target.isFinite()&&it.quantity.isFinite()&&it.entry>0.0&&it.stop>0.0&&it.target>0.0&&it.quantity>0.0&&it.feePercentAtOpen.isFinite()&&it.feePercentAtOpen in 0.0..1.0&&it.slippagePercentAtOpen.isFinite()&&it.slippagePercentAtOpen in 0.0..0.5&&it.features.all{v->v.isFinite()}&&(if(it.side=="LONG")it.stop<it.entry&&it.target>it.entry else it.stop>it.entry&&it.target<it.entry)}
     }
 }catch(_:Exception){null}
 
@@ -601,7 +602,7 @@ private fun loadHistory(raw:String?):List<ClosedTrade> = try{
         (0 until a.length()).mapNotNull{i->try{a.getJSONObject(i).let{j->
             val t=ClosedTrade(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
                 j.getDouble("exit"),j.getDouble("pnl"),j.optLong("closedAtMillis",0L),j.optLong("durationMillis",0L),j.optDouble("feeUsdt",0.0),j.optDouble("netPnlUsdt",j.optDouble("pnl",0.0)-j.optDouble("feeUsdt",0.0)))
-            t.takeIf{it.symbol.isNotBlank()&&(it.side=="LONG"||it.side=="SHORT")&&it.entry.isFinite()&&it.exit.isFinite()&&it.pnl.isFinite()&&it.feeUsdt.isFinite()&&it.entry>0.0&&it.exit>0.0&&it.feeUsdt>=0.0&&it.durationMillis>=0L}
+            t.takeIf{it.symbol.isNotBlank()&&(it.side=="LONG"||it.side=="SHORT")&&it.entry.isFinite()&&it.exit.isFinite()&&it.pnl.isFinite()&&it.feeUsdt.isFinite()&&it.netPnlUsdt.isFinite()&&it.entry>0.0&&it.exit>0.0&&it.feeUsdt>=0.0&&it.durationMillis>=0L}
         }}catch(_:Exception){null}}.take(500)
     }
 }catch(_:Exception){emptyList()}
