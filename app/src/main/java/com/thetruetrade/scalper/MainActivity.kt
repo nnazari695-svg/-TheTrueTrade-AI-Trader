@@ -134,6 +134,7 @@ private fun TradeMohammadApp(){
         val receiver=object:BroadcastReceiver(){
             override fun onReceive(receiverContext:Context?,intent:Intent?){
                 if(intent?.action==MarketMonitorService.ACTION_POSITION_CLOSED){
+                    learner.reload()
                     balance=(prefs.getString("demo_balance","1000.0")?.toDoubleOrNull()?:1000.0).let{if(it.isFinite()&&it>=0.0)it else 1000.0}
                     position=loadPosition(prefs.getString("open_position",null))
                     history=loadHistory(prefs.getString("trade_history",null))
@@ -150,6 +151,7 @@ private fun TradeMohammadApp(){
         val lifecycle=(context as ComponentActivity).lifecycle
         val observer=LifecycleEventObserver{_,event->
             if(event==Lifecycle.Event.ON_RESUME){
+                learner.reload()
                 balance=(prefs.getString("demo_balance","1000.0")?.toDoubleOrNull()?:1000.0).let{if(it.isFinite()&&it>=0.0)it else 1000.0}
                 position=loadPosition(prefs.getString("open_position",null))
                 history=loadHistory(prefs.getString("trade_history",null))
