@@ -106,7 +106,7 @@ private fun TradeMohammadApp(){
     val latestSelected by rememberUpdatedState(selected)
     val latestTimeframe by rememberUpdatedState(timeframe)
     val latestMarketUpdate by rememberUpdatedState(marketUpdatedAtMillis)
-    val marketFresh=marketUpdatedAtMillis>0L&&freshnessClock-marketUpdatedAtMillis<=15000L
+    val marketFresh=marketUpdatedAtMillis>0L&&freshnessClock-marketUpdatedAtMillis<=25000L
 
     DisposableEffect(context){
         val engine=TextToSpeech(context){status->if(status==TextToSpeech.SUCCESS){try{tts.value?.language=Locale("fa","IR")}catch(_:Exception){}}}
@@ -173,7 +173,7 @@ private fun TradeMohammadApp(){
 
 
     LaunchedEffect(Unit){
-        var retryDelay=5000L
+        var retryDelay=10000L
         while(isActive){
             val result=withContext(Dispatchers.IO){fetchMarkets()}
             if(result.isNotEmpty()){
@@ -181,8 +181,8 @@ private fun TradeMohammadApp(){
                 marketUpdatedAtMillis=System.currentTimeMillis()
                 if(result.none{it.symbol==selected})selected=result.first().symbol
                 connection="متصل • "+result.size+" بازار"
-                retryDelay=5000L
-                delay(5000)
+                retryDelay=10000L
+                delay(10000)
             }else{
                 connection="اتصال برقرار نشد؛ تلاش مجدد"
                 delay(retryDelay)
@@ -230,7 +230,7 @@ private fun TradeMohammadApp(){
             scanUpdatedAtMillis=System.currentTimeMillis()
             // Auto-demo scans all selected candidates, not only the chart's current pair.
             val pick=found.firstOrNull{it.signal.score>=72}
-            if(latestAuto&&latestPosition==null&&pick!=null&&System.currentTimeMillis()-latestMarketUpdate<=15000L){
+            if(latestAuto&&latestPosition==null&&pick!=null&&System.currentTimeMillis()-latestMarketUpdate<=25000L){
                 val candleKey=pick.symbol+":"+pick.signal.side+":"+pick.candleTime
                 if(candleKey!=latestSignalKey){
                     val freshMarkets=latestMarkets
@@ -307,7 +307,7 @@ private fun TradeMohammadApp(){
             when(tab){
                 0->ChartScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},timeframe,{timeframe=it;candles=emptyList()},candles,signal,position,balance,autoDemo,{autoDemo=it},risk,marketFresh,{
                     val s=signal
-                    if(position==null&&s!=null&&s.side!="WAIT"&&marketFresh&&System.currentTimeMillis()-marketUpdatedAtMillis<=15000L){
+                    if(position==null&&s!=null&&s.side!="WAIT"&&marketFresh&&System.currentTimeMillis()-marketUpdatedAtMillis<=25000L){
                         val currentPrice=markets.firstOrNull{it.symbol==selected}?.price?:s.entry
                         val liveSignal=rebaseSignal(s,currentPrice)
                         val quoteRate=quoteToUsdtRate(selected,markets)
@@ -756,6 +756,14 @@ internal fun rebaseSignal(signal:Signal,currentPrice:Double):Signal{
     return signal.copy(entry=currentPrice,stop=stop,target=target)
 }
 internal fun learnerMayInfluence(samples:Int,validationSamples:Int,validationAccuracy:Double):Boolean = samples>=30&&validationSamples>=20&&validationAccuracy.isFinite()&&validationAccuracy>=0.55
+
+internal fun mergeCandles(first:List<Candle>,second:List<Candle>):List<Candle>{
+    val byTime=LinkedHashMap<Long,Candle>()
+    first.forEach{byTime[it.time]=it}
+    // Later WebSocket updates must replace the older REST copy of the same candle.
+    second.forEach{byTime[it.time]=it}
+    return byTime.values.sortedBy{it.time}.takeLast(240)
+}
 
 internal data class DemoSettlement(val exitPrice:Double,val grossPnlUsdt:Double,val feeUsdt:Double,val netPnlUsdt:Double)
 
