@@ -105,15 +105,25 @@ class MarketMonitorService : Service() {
                     break
                 }
                 val position = parsedPosition
+                // Migrate older saved positions once so their opening timestamp stays stable
+                // across service restarts and the historical-candle cursor does not keep resetting.
+                val storedOpenedAt = try { JSONObject(raw).optLong("openedAtMillis", 0L) } catch (_: Exception) { 0L }
+                if (storedOpenedAt <= 0L) {
+                    try {
+                        prefs.edit().putString("open_position", JSONObject(raw)
+                            .put("openedAtMillis", position.openedAtMillis).toString()).commit()
+                    } catch (_: Exception) { }
+                }
                 val positionKey = position.symbol + ":" + position.openedAtMillis
                 if (positionKey != monitoredPositionKey) {
+                    val firstPositionForThisWorker = monitoredPositionKey.isBlank()
                     monitoredPositionKey = positionKey
                     val openedSecond = position.openedAtMillis / 1000L
                     nextCandleFrom = ((openedSecond + 59L) / 60L) * 60L
                     historicalExitPrice = null
                     latestCandles = emptyList()
                     lastCandleFetch = 0L
-                    manualCloseRequested = false
+                    if (!firstPositionForThisWorker) manualCloseRequested = false
                 }
                 ensureRealtime(position.symbol)
                 val now = System.currentTimeMillis()
