@@ -112,23 +112,25 @@ class TradingMathTest {
     }
 
     @Test
-    fun entrySlippageWorsensLongAndShortFillWithoutChangingRiskDistances() {
-        val long = applyEntrySlippage(Signal("LONG", 80, 100.0, 90.0, 120.0, ""), 0.1)
+    fun entrySlippageWorsensFillAndKeepsStrategyExitLevelsFixed() {
+        val long = applyEntrySlippage(Signal("LONG", 80, 100.0, 90.0, 120.0, ""), 0.1)!!
         assertEquals(100.1, long.entry, 0.000001)
-        assertEquals(90.1, long.stop, 0.000001)
-        assertEquals(120.1, long.target, 0.000001)
+        assertEquals(90.0, long.stop, 0.000001)
+        assertEquals(120.0, long.target, 0.000001)
 
-        val short = applyEntrySlippage(Signal("SHORT", 80, 100.0, 110.0, 80.0, ""), 0.1)
+        val short = applyEntrySlippage(Signal("SHORT", 80, 100.0, 110.0, 80.0, ""), 0.1)!!
         assertEquals(99.9, short.entry, 0.000001)
-        assertEquals(109.9, short.stop, 0.000001)
-        assertEquals(79.9, short.target, 0.000001)
+        assertEquals(110.0, short.stop, 0.000001)
+        assertEquals(80.0, short.target, 0.000001)
     }
 
     @Test
-    fun invalidEntrySlippageDoesNotCreateInvalidSignal() {
+    fun invalidOrAlreadyCrossedEntrySlippageRejectsTrade() {
         val signal = Signal("SHORT", 80, 100.0, 110.0, 80.0, "")
-        assertEquals(signal, applyEntrySlippage(signal, Double.NaN))
-        assertEquals(signal, applyEntrySlippage(signal, 6.0))
+        assertEquals(null, applyEntrySlippage(signal, Double.NaN))
+        assertEquals(null, applyEntrySlippage(signal, 6.0))
+        val long = Signal("LONG", 80, 100.0, 90.0, 100.05, "")
+        assertEquals(null, applyEntrySlippage(long, 0.1))
     }
 
     @Test
