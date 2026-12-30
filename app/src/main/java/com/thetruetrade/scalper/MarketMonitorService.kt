@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import io.github.centrifugal.centrifuge.Client
 import io.github.centrifugal.centrifuge.EventListener
 import io.github.centrifugal.centrifuge.Options
@@ -25,6 +26,7 @@ class MarketMonitorService : Service() {
     @Volatile private var running = false
     @Volatile private var manualCloseTargetKey: String? = null
     private var worker: Thread? = null
+    private var monitorWakeLock: PowerManager.WakeLock? = null
     @Volatile private var realtimeClient: Client? = null
     @Volatile private var realtimeSymbol: String = ""
     @Volatile private var realtimePrice: Double = 0.0
@@ -69,11 +71,25 @@ class MarketMonitorService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        acquireMonitorWakeLock()
         if (worker?.isAlive != true) {
             running = true
             worker = Thread({ monitorLoop() }, "TradeMohammad-PositionMonitor").also { it.start() }
         }
         return START_STICKY
+    }
+
+    private fun acquireMonitorWakeLock() {
+        val lock = monitorWakeLock ?: getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:PositionMonitor")
+            .also { it.setReferenceCounted(false); monitorWakeLock = it }
+        if (!lock.isHeld) lock.acquire(6L * 60L * 60L * 1000L)
+    }
+
+    private fun releaseMonitorWakeLock() {
+        val lock = monitorWakeLock
+        monitorWakeLock = null
+        if (lock?.isHeld == true) try { lock.release() } catch (_: Exception) { }
     }
 
     private fun monitorLoop() {
@@ -307,6 +323,7 @@ class MarketMonitorService : Service() {
         running = false
         closeRealtime()
         worker?.interrupt()
+        releaseMonitorWakeLock()
         stopSelf(startId)
     }
 
@@ -315,6 +332,7 @@ class MarketMonitorService : Service() {
         worker?.interrupt()
         worker = null
         closeRealtime()
+        releaseMonitorWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
