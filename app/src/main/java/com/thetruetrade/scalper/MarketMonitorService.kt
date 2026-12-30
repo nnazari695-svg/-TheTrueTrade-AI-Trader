@@ -112,10 +112,13 @@ class MarketMonitorService : Service() {
                 // Migrate older saved positions once so their opening timestamp stays stable
                 // across service restarts and the historical-candle cursor does not keep resetting.
                 val storedOpenedAt = try { JSONObject(raw).optLong("openedAtMillis", 0L) } catch (_: Exception) { 0L }
-                if (storedOpenedAt <= 0L) {
+                if (storedOpenedAt <= 0L || !position.feePercentAtOpen.isFinite() || !position.slippagePercentAtOpen.isFinite()) {
                     try {
-                        prefs.edit().putString("open_position", JSONObject(raw)
-                            .put("openedAtMillis", position.openedAtMillis).toString()).commit()
+                        val migrated = JSONObject(raw)
+                            .put("openedAtMillis", position.openedAtMillis)
+                            .put("feePercentAtOpen", position.feePercentAtOpen.takeIf { it.isFinite() } ?: prefs.getFloat("fee_percent", 0.1f).toDouble().coerceIn(0.0, 1.0))
+                            .put("slippagePercentAtOpen", position.slippagePercentAtOpen.takeIf { it.isFinite() } ?: prefs.getFloat("slippage_percent", 0.05f).toDouble().coerceIn(0.0, 0.5))
+                        prefs.edit().putString("open_position", migrated.toString()).commit()
                     } catch (_: Exception) { }
                 }
                 val positionKey = position.symbol + ":" + position.openedAtMillis
@@ -176,8 +179,10 @@ class MarketMonitorService : Service() {
                     if (exit != null) {
                         val quoteRate = quoteToUsdtRate(position.symbol, latestMarkets)
                         if (quoteRate > 0.0) {
-                            val fee = prefs.getFloat("fee_percent", 0.1f).toDouble().coerceIn(0.0, 1.0)
-                            val slip = prefs.getFloat("slippage_percent", 0.05f).toDouble().coerceIn(0.0, 0.5)
+                            val fee = position.feePercentAtOpen.takeIf { it.isFinite() && it in 0.0..1.0 }
+                                ?: prefs.getFloat("fee_percent", 0.1f).toDouble().coerceIn(0.0, 1.0)
+                            val slip = position.slippagePercentAtOpen.takeIf { it.isFinite() && it in 0.0..0.5 }
+                                ?: prefs.getFloat("slippage_percent", 0.05f).toDouble().coerceIn(0.0, 0.5)
                             val settlement = calculateDemoSettlement(position, exit, fee, slip, quoteRate)
                             val balance = (prefs.getString("demo_balance", "1000.0")?.toDoubleOrNull() ?: 1000.0)
                                 .takeIf { it.isFinite() && it >= 0.0 } ?: 1000.0
@@ -189,7 +194,7 @@ class MarketMonitorService : Service() {
                             history.put(JSONObject()
                                 .put("symbol", position.symbol).put("side", position.side)
                                 .put("entry", position.entry).put("exit", settlement.exitPrice)
-                                .put("pnl", settlement.grossPnlUsdt).put("feeUsdt", settlement.feeUsdt)
+                                .put("pnl", settlement.grossPnlUsdt).put("feeUsdt", settlement.feeUsdt).put("netPnlUsdt", net)
                                 .put("closedAtMillis", closedAt)
                                 .put("durationMillis", (closedAt - position.openedAtMillis).coerceAtLeast(0L)))
                             while (history.length() > 500) history.remove(0)
