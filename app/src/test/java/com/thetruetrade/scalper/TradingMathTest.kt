@@ -21,6 +21,24 @@ class TradingMathTest {
     }
 
     @Test
+    fun wilderRsiUsesAllAvailableHistoryRatherThanOnlyLastFourteenChanges() {
+        val values = (0..28).map { if (it % 2 == 0) 100.0 else 101.0 }
+        val result = rsi(values)
+        assertTrue(result in 0.0..100.0)
+        assertTrue(result != 50.0)
+    }
+
+    @Test
+    fun atrUsesPreviousCloseForEveryTrueRangeIncludingFirstWindowBar() {
+        val candles = listOf(
+            Candle(60, 100.0, 101.0, 99.0, 100.0, 1.0),
+            Candle(120, 110.0, 112.0, 109.0, 111.0, 1.0),
+            Candle(180, 111.0, 113.0, 110.0, 112.0, 1.0)
+        )
+        assertEquals(7.5, averageTrueRange(candles, 2)!!, 0.000001)
+    }
+
+    @Test
     fun quantityRespectsConfiguredRisk() {
         val quantity = calculateDemoQuantity(
             balanceUsdt = 1000.0,
