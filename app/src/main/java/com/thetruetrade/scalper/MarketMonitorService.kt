@@ -120,7 +120,6 @@ class MarketMonitorService : Service() {
                 }
                 val positionKey = position.symbol + ":" + position.openedAtMillis
                 if (positionKey != monitoredPositionKey) {
-                    val firstPositionForThisWorker = monitoredPositionKey.isBlank()
                     monitoredPositionKey = positionKey
                     val openedSecond = position.openedAtMillis / 1000L
                     nextCandleFrom = ((openedSecond + 59L) / 60L) * 60L
