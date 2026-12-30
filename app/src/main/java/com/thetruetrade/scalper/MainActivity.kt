@@ -232,22 +232,39 @@ private fun TradeMohammadApp(){
             }
             scanResults=found
             scanUpdatedAtMillis=System.currentTimeMillis()
-            // Auto-demo scans all selected candidates, not only the chart's current pair.
-            val pick=found.firstOrNull{it.signal.score>=72}
+            // Revalidate the chosen scanner candidate with brand-new candles immediately
+            // before entry; a 90-second-old scan result must never open a demo position.
+            val pick=found.firstOrNull{it.signal.score>=72&&it.signal.side!="WAIT"}
             if(latestAuto&&latestPosition==null&&pick!=null&&System.currentTimeMillis()-latestMarketUpdate<=25000L){
-                val candleKey=pick.symbol+":"+pick.signal.side+":"+pick.candleTime
-                if(candleKey!=latestSignalKey){
-                    val freshMarkets=latestMarkets
-                    val freshMarket=freshMarkets.firstOrNull{it.symbol==pick.symbol}
-                    val freshSignal=freshMarket?.let{applyEntrySlippage(rebaseSignal(pick.signal,it.price),latestSlippage.toDouble())}
-                    val quoteRate=quoteToUsdtRate(pick.symbol,freshMarkets)
-                    if(freshSignal!=null&&quoteRate>0.0){
-                        val qty=calculateDemoQuantity(latestBalance,latestRisk.toDouble(),freshSignal.entry,freshSignal.stop,quoteRate,latestFee.toDouble(),latestSlippage.toDouble())
-                        if(qty>0.0){
-                            position=DemoPosition(pick.symbol,freshSignal.side,freshSignal.entry,freshSignal.stop,freshSignal.target,qty,pick.features,modelPrediction=pick.modelPrediction,feePercentAtOpen=latestFee.toDouble().coerceIn(0.0,1.0),slippagePercentAtOpen=latestSlippage.toDouble().coerceIn(0.0,0.5))
-                            lastAutoSignalKey=candleKey
-                            prefs.edit().putString("last_auto_signal_key",candleKey).apply()
-                            speak("فرصت بازار پیدا شد. معامله دمو "+pick.signal.side+" روی "+pick.symbol+" باز شد.")
+                val refreshedSets=withContext(Dispatchers.IO){
+                    val one=async{fetchCandles(pick.symbol,"1")}
+                    val five=async{fetchCandles(pick.symbol,"5")}
+                    val fifteen=async{fetchCandles(pick.symbol,"15")}
+                    Triple(one.await(),five.await(),fifteen.await())
+                }
+                val refreshed=analyze(refreshedSets.first,refreshedSets.second,refreshedSets.third)
+                val freshMarkets=latestMarkets
+                val freshMarket=freshMarkets.firstOrNull{it.symbol==pick.symbol}
+                if(latestAuto&&latestPosition==null&&refreshed!=null&&refreshed.side==pick.signal.side&&refreshed.side!="WAIT"&&
+                    refreshed.score>=65&&freshMarket!=null&&System.currentTimeMillis()-latestMarketUpdate<=25000L){
+                    val base=rebaseSignal(refreshed,freshMarket.price)
+                    val features=AdaptiveLearningEngine.extract(refreshedSets.first,refreshedSets.second,refreshedSets.third,base.side)
+                    val prediction=if(features.isNotEmpty())learner.probability(features) else 0.5
+                    val scored=if(learner.isValidated&&features.isNotEmpty())base.copy(
+                        score=(base.score*0.65+prediction*100.0*0.35).toInt().coerceIn(0,100)
+                    )else base
+                    val candleKey=pick.symbol+":"+scored.side+":"+scored.candleTime
+                    if(scored.score>=72&&candleKey!=latestSignalKey){
+                        val freshSignal=applyEntrySlippage(scored,latestSlippage.toDouble())
+                        val quoteRate=quoteToUsdtRate(pick.symbol,freshMarkets)
+                        if(freshSignal!=null&&quoteRate>0.0){
+                            val qty=calculateDemoQuantity(latestBalance,latestRisk.toDouble(),freshSignal.entry,freshSignal.stop,quoteRate,latestFee.toDouble(),latestSlippage.toDouble())
+                            if(qty>0.0){
+                                position=DemoPosition(pick.symbol,freshSignal.side,freshSignal.entry,freshSignal.stop,freshSignal.target,qty,features,modelPrediction=prediction,feePercentAtOpen=latestFee.toDouble().coerceIn(0.0,1.0),slippagePercentAtOpen=latestSlippage.toDouble().coerceIn(0.0,0.5))
+                                lastAutoSignalKey=candleKey
+                                prefs.edit().putString("last_auto_signal_key",candleKey).apply()
+                                speak("فرصت بازار تأیید شد. معامله دمو "+freshSignal.side+" روی "+pick.symbol+" باز شد.")
+                            }
                         }
                     }
                 }
