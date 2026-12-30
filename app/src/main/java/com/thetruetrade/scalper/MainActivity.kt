@@ -521,7 +521,7 @@ private fun ReportsScreen(balance:Double,history:List<ClosedTrade>,position:Demo
         LazyColumn(verticalArrangement=Arrangement.spacedBy(6.dp)){
             items(history){t->Row(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(8.dp)).padding(11.dp),horizontalArrangement=Arrangement.SpaceBetween){
                 Column(Modifier.weight(1f)){Text(t.symbol+" • "+t.side,color=White,fontWeight=FontWeight.Bold);Text("ورود "+formatPrice(t.entry)+" / خروج "+formatPrice(t.exit),color=Muted,fontSize=10.sp);Text("زمان: "+if(t.closedAtMillis>0)java.text.SimpleDateFormat("yyyy/MM/dd HH:mm",Locale.getDefault()).format(java.util.Date(t.closedAtMillis)) else "قدیمی",color=Muted,fontSize=9.sp);Text("مدت: "+formatDuration(t.durationMillis),color=Muted,fontSize=9.sp)}
-                Text(String.format(Locale.US,"%+.2f USDT",t.netPnlUsdt),color=if(t.pnl-t.feeUsdt>=0)Green else Red,fontWeight=FontWeight.Bold)
+                Text(String.format(Locale.US,"%+.2f USDT",t.netPnlUsdt),color=if(t.netPnlUsdt>=0)Green else Red,fontWeight=FontWeight.Bold)
             }}
         }
     }
