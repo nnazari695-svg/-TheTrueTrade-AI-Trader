@@ -240,7 +240,7 @@ private fun TradeMohammadApp(){
                     val freshSignal=freshMarket?.let{applyEntrySlippage(rebaseSignal(pick.signal,it.price),latestSlippage.toDouble())}
                     val quoteRate=quoteToUsdtRate(pick.symbol,freshMarkets)
                     if(freshSignal!=null&&quoteRate>0.0){
-                        val qty=calculateDemoQuantity(latestBalance,latestRisk.toDouble(),freshSignal.entry,freshSignal.stop,quoteRate)
+                        val qty=calculateDemoQuantity(latestBalance,latestRisk.toDouble(),freshSignal.entry,freshSignal.stop,quoteRate,latestFee.toDouble(),latestSlippage.toDouble())
                         if(qty>0.0){
                             position=DemoPosition(pick.symbol,freshSignal.side,freshSignal.entry,freshSignal.stop,freshSignal.target,qty,pick.features,modelPrediction=pick.modelPrediction,feePercentAtOpen=latestFee.toDouble().coerceIn(0.0,1.0),slippagePercentAtOpen=latestSlippage.toDouble().coerceIn(0.0,0.5))
                             lastAutoSignalKey=candleKey
@@ -313,7 +313,7 @@ private fun TradeMohammadApp(){
                         val currentPrice=markets.firstOrNull{it.symbol==selected}?.price?:s.entry
                         val liveSignal=applyEntrySlippage(rebaseSignal(s,currentPrice),slippagePercent.toDouble())
                         val quoteRate=quoteToUsdtRate(selected,markets)
-                        val qty=liveSignal?.let{calculateDemoQuantity(balance,risk.toDouble(),it.entry,it.stop,quoteRate)}?:0.0
+                        val qty=liveSignal?.let{calculateDemoQuantity(balance,risk.toDouble(),it.entry,it.stop,quoteRate,feePercent.toDouble(),slippagePercent.toDouble())}?:0.0
                         if(liveSignal!=null&&qty>0.0){
                             position=DemoPosition(selected,liveSignal.side,liveSignal.entry,liveSignal.stop,liveSignal.target,qty,learningFeatures,modelPrediction=if(learningFeatures.isNotEmpty())learner.probability(learningFeatures) else 0.5,feePercentAtOpen=feePercent.toDouble().coerceIn(0.0,1.0),slippagePercentAtOpen=slippagePercent.toDouble().coerceIn(0.0,0.5))
                             val manualSignalKey=selected+":"+liveSignal.side+":"+liveSignal.candleTime
@@ -846,13 +846,23 @@ internal fun calculateDemoSettlement(position:DemoPosition,rawExitPrice:Double,f
     return DemoSettlement(exit,gross,fees,gross-fees)
 }
 
-internal fun calculateDemoQuantity(balanceUsdt:Double,riskPercent:Double,entry:Double,stop:Double,quoteToUsdt:Double):Double{
-    if(!balanceUsdt.isFinite()||!riskPercent.isFinite()||!entry.isFinite()||!stop.isFinite()||!quoteToUsdt.isFinite())return 0.0
-    if(balanceUsdt<=0.0||riskPercent<=0.0||entry<=0.0||quoteToUsdt<=0.0)return 0.0
+internal fun calculateDemoQuantity(
+    balanceUsdt:Double,riskPercent:Double,entry:Double,stop:Double,quoteToUsdt:Double,
+    feePercent:Double=0.0,slippagePercent:Double=0.0
+):Double{
+    if(!balanceUsdt.isFinite()||!riskPercent.isFinite()||!entry.isFinite()||!stop.isFinite()||
+        !quoteToUsdt.isFinite()||!feePercent.isFinite()||!slippagePercent.isFinite())return 0.0
+    if(balanceUsdt<=0.0||riskPercent<=0.0||entry<=0.0||stop<=0.0||quoteToUsdt<=0.0||
+        feePercent !in 0.0..1.0||slippagePercent !in 0.0..0.5)return 0.0
     val equityQuote=balanceUsdt*quoteToUsdt
-    val stopDistance=abs(entry-stop)
-    if(!equityQuote.isFinite()||!stopDistance.isFinite()||stopDistance<=0.0)return 0.0
-    val riskQuantity=(equityQuote*riskPercent/100.0)/stopDistance
+    val slip=slippagePercent/100.0
+    val fee=feePercent/100.0
+    val adverseStopFill=if(stop<entry)stop*(1.0-slip) else stop*(1.0+slip)
+    val grossLossPerUnit=abs(entry-adverseStopFill)
+    val feePerUnit=(entry+adverseStopFill)*fee
+    val riskPerUnit=grossLossPerUnit+feePerUnit
+    if(!equityQuote.isFinite()||!riskPerUnit.isFinite()||riskPerUnit<=0.0)return 0.0
+    val riskQuantity=(equityQuote*riskPercent/100.0)/riskPerUnit
     val maxSpotQuantity=equityQuote/entry
     return min(riskQuantity,maxSpotQuantity).takeIf{it.isFinite()&&it>0.0}?:0.0
 }
