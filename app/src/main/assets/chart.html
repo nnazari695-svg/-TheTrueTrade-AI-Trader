@@ -32,8 +32,8 @@ function drawFallback(){
   const closes=data.map(x=>x.close);[9,21].forEach((period,idx)=>{if(closes.length<period)return;const line=avg(closes,period);ctx.strokeStyle=idx?'#4c9aff':'#f0b90b';ctx.lineWidth=1.2;ctx.beginPath();line.forEach((p,i)=>{const x=padL+(i+period-1)*step+step/2;if(i===0)ctx.moveTo(x,y(p.value));else ctx.lineTo(x,y(p.value));});ctx.stroke();});
   ctx.fillStyle='#8994a3';ctx.fillText('VOL',padL, h-9);
  }
- canvas.addEventListener('pointerdown',e=>{userNavigated=true;dragX=e.clientX;canvas.setPointerCapture(e.pointerId);});
- canvas.addEventListener('pointermove',e=>{if(dragX===null)return;const dx=e.clientX-dragX;const visible=Math.max(12,Math.floor((host.clientWidth-70)/6));start=Math.max(0,Math.min(rows.length-visible,start-Math.round(dx/6)));dragX=e.clientX;paint();});
+ canvas.addEventListener('pointerdown',e=>{dragX=e.clientX;canvas.setPointerCapture(e.pointerId);});
+ canvas.addEventListener('pointermove',e=>{if(dragX===null)return;const dx=e.clientX-dragX;if(Math.abs(dx)>3)userNavigated=true;const visible=Math.max(12,Math.floor((host.clientWidth-70)/6));start=Math.max(0,Math.min(rows.length-visible,start-Math.round(dx/6)));dragX=e.clientX;paint();});
  canvas.addEventListener('pointerup',()=>{dragX=null;});
  canvas.addEventListener('wheel',e=>{e.preventDefault();userNavigated=true;start=Math.max(0,Math.min(rows.length-12,start+(e.deltaY>0?5:-5)));paint();},{passive:false});
  new ResizeObserver(paint).observe(host);window._fallbackPaint=paint;paint();
