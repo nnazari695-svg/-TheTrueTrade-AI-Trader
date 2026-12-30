@@ -11,7 +11,7 @@ Android market terminal and paper-trading app for Nobitex.
 - Signals use completed candles only: 15m decision timeframe, 5m confirmation and 1m timing filter.
 - The scanner rotates through eligible USDT- and IRT-quoted markets in batches of five, ranked by approximate USDT traded volume. It avoids flooding the public API.
 - Demo entries are rebased to the latest market price, use a configurable risk percentage, and are capped at 1x demo equity exposure.
-- Demo stop/target monitoring checks live ticker data and completed 1m candles. If both stop and target occur in the same candle, the simulator conservatively assumes the stop was hit first; stop gaps are filled at the candle open when worse.
+- Demo stop/target monitoring checks live ticker data and completed 1m candles; users can also request a manual market-price close from the chart screen. If both stop and target occur in the same candle, the simulator conservatively assumes the stop was hit first; stop gaps are filled at the candle open when worse.
 - Demo balance, open position, history, settings and selected chart candle cache persist locally.
 - Demo settlement supports configurable per-side fee percentage and adverse exit slippage; both settings persist locally and affect new closed trades. The defaults are estimates only and must be replaced with the user's actual fee tier. Reports subtract recorded fees from gross PnL.
 - The on-device learner updates from closed demo trades only. It is experimental, not pretrained, and influences signal scores only after at least 30 training samples plus 20 recent pre-trade predictions with at least 55% rolling win-outcome classification accuracy. Predictions are recorded before each trade outcome is learned.
