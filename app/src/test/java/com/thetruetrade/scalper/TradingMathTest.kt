@@ -150,6 +150,15 @@ class TradingMathTest {
     }
 
     @Test
+    fun learnerValidationUsesBalancedAccuracyAcrossBothOutcomes() {
+        assertEquals(1.0, balancedClassificationAccuracy(listOf(0.9 to true, 0.1 to false)), 0.000001)
+        assertEquals(0.5, balancedClassificationAccuracy(listOf(
+            0.9 to true, 0.1 to true, 0.9 to false, 0.1 to false
+        )), 0.000001)
+        assertEquals(0.0, balancedClassificationAccuracy(listOf(0.9 to true, 0.8 to true)), 0.0)
+    }
+
+    @Test
     fun learnerRequiresEnoughTrainingAndRecentValidationAccuracy() {
         assertEquals(false, learnerMayInfluence(100, 19, 0.90))
         assertEquals(false, learnerMayInfluence(29, 50, 0.90))
