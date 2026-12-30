@@ -51,6 +51,21 @@ class TradingMathTest {
     }
 
     @Test
+    fun quantityReducesToCoverRoundTripFeesAndAdverseStopSlippage() {
+        val quantity = calculateDemoQuantity(
+            balanceUsdt = 1000.0,
+            riskPercent = 1.0,
+            entry = 100.1,
+            stop = 90.0,
+            quoteToUsdt = 1.0,
+            feePercent = 0.1,
+            slippagePercent = 0.05
+        )
+        assertEquals(0.9675807241, quantity, 0.0000001)
+        assertEquals(0.0, calculateDemoQuantity(1000.0, 1.0, 100.0, 90.0, 1.0, 1.1, 0.05), 0.0)
+    }
+
+    @Test
     fun quantityNeverExceedsOneTimesEquityExposure() {
         val quantity = calculateDemoQuantity(
             balanceUsdt = 1000.0,
