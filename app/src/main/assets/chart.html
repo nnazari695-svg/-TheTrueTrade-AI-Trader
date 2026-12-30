@@ -62,6 +62,6 @@ window.setCandles=function(input){
  if(chart&&candleSeries){candleSeries.setData(rows);volumeSeries.setData(rows.map(x=>({time:x.time,value:x.volume||0,color:x.close>=x.open?'#0ecb8155':'#f6465d55'})));const closes=rows.map(x=>x.close);if(closes.length>=21){ema9.setData(avg(closes,9));ema21.setData(avg(closes,21));}else{ema9.setData([]);ema21.setData([]);}}
  else if(window._fallbackPaint)window._fallbackPaint();
 };
-const script=document.createElement('script');script.src='https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js';script.onload=()=>{initLibrary();window.setCandles(rows);};script.onerror=()=>{initLibrary();window.setCandles(rows);};document.head.appendChild(script);
+drawFallback();
 })();
 </script></body></html>
