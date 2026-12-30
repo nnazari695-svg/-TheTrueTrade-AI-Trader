@@ -331,13 +331,14 @@ private fun TradeMohammadApp(){
                 }
             }
             when(tab){
-                0->ChartScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},timeframe,{timeframe=it;candles=emptyList()},candles,signal,position,balance,autoDemo,{autoDemo=it},risk,marketFresh,{
+                0->ChartScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},timeframe,{timeframe=it;candles=emptyList()},candles,signal,position,balance,autoDemo,{autoDemo=it},risk,marketFresh,{capitalUsdt->
                     val s=signal
                     if(position==null&&s!=null&&s.side!="WAIT"&&marketFresh&&System.currentTimeMillis()-marketUpdatedAtMillis<=25000L){
                         val currentPrice=markets.firstOrNull{it.symbol==selected}?.price?:s.entry
                         val liveSignal=applyEntrySlippage(rebaseSignal(s,currentPrice),slippagePercent.toDouble())
                         val quoteRate=quoteToUsdtRate(selected,markets)
-                        val qty=liveSignal?.let{calculateDemoQuantity(balance,risk.toDouble(),it.entry,it.stop,quoteRate,feePercent.toDouble(),slippagePercent.toDouble())}?:0.0
+                        val qty=liveSignal?.takeIf{capitalUsdt.isFinite()&&capitalUsdt>0.0&&capitalUsdt<=balance}
+                            ?.let{calculateDemoQuantity(capitalUsdt,risk.toDouble(),it.entry,it.stop,quoteRate,feePercent.toDouble(),slippagePercent.toDouble())}?:0.0
                         if(liveSignal!=null&&qty>0.0){
                             position=DemoPosition(selected,liveSignal.side,liveSignal.entry,liveSignal.stop,liveSignal.target,qty,learningFeatures,modelPrediction=if(learningFeatures.isNotEmpty())learner.probability(learningFeatures) else 0.5,feePercentAtOpen=feePercent.toDouble().coerceIn(0.0,1.0),slippagePercentAtOpen=slippagePercent.toDouble().coerceIn(0.0,0.5))
                             val manualSignalKey=selected+":"+liveSignal.side+":"+liveSignal.candleTime
@@ -386,7 +387,10 @@ private fun TradeMohammadApp(){
 }
 
 @Composable
-private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->Unit,timeframe:String,onTimeframe:(String)->Unit,candles:List<Candle>,signal:Signal?,position:DemoPosition?,balance:Double,autoDemo:Boolean,onAuto:(Boolean)->Unit,risk:Float,marketFresh:Boolean,onOpen:()->Unit,onClose:()->Unit){
+private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->Unit,timeframe:String,onTimeframe:(String)->Unit,candles:List<Candle>,signal:Signal?,position:DemoPosition?,balance:Double,autoDemo:Boolean,onAuto:(Boolean)->Unit,risk:Float,marketFresh:Boolean,onOpen:(Double)->Unit,onClose:()->Unit){
+    var showCapitalDialog by remember{mutableStateOf(false)}
+    var capitalText by remember{mutableStateOf(String.format(Locale.US,"%.2f",balance))}
+    val capitalValue=capitalText.trim().replace(",",".").toDoubleOrNull()
     val positionMarket=position?.let{p->markets.firstOrNull{it.symbol==p.symbol}}
     val positionQuoteRate=position?.let{quoteToUsdtRate(it.symbol,markets)}?:0.0
     val floatingPnl=if(position!=null&&positionMarket!=null&&positionQuoteRate>0.0)
@@ -432,7 +436,7 @@ private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("تحلیل چندتایم‌فریمی",color=White,fontWeight=FontWeight.Bold);SignalTag(signal?.side?:"WAIT")}
                     Text(signal?.reason?:"در حال دریافت داده‌های تحلیلی…",color=Muted,fontSize=11.sp,modifier=Modifier.padding(top=6.dp))
                     if(signal!=null){Text("امتیاز "+signal.score+"/100 • ورود "+formatPrice(signal.entry),color=Gold,fontSize=11.sp);Text("حد ضرر "+formatPrice(signal.stop)+" • حد سود "+formatPrice(signal.target),color=White,fontSize=11.sp)}
-                    Button(onClick=onOpen,enabled=signal!=null&&signal.side!="WAIT"&&position==null&&marketFresh,modifier=Modifier.fillMaxWidth().padding(top=7.dp),colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Color.Black)){Text(if(marketFresh)"باز کردن معامله دمو" else "در انتظار قیمت زنده",fontWeight=FontWeight.Bold)}
+                    Button(onClick={capitalText=String.format(Locale.US,"%.2f",balance);showCapitalDialog=true},enabled=signal!=null&&signal.side!="WAIT"&&position==null&&marketFresh&&balance>0.0,modifier=Modifier.fillMaxWidth().padding(top=7.dp),colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Color.Black)){Text(if(marketFresh)"باز کردن معامله دمو" else "در انتظار قیمت زنده",fontWeight=FontWeight.Bold)}
                 }
             }
             Card(Modifier.fillMaxWidth().padding(horizontal=10.dp),colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(11.dp)){
@@ -454,6 +458,36 @@ private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->
                 }
             }
         }
+    }
+    if(showCapitalDialog){
+        AlertDialog(
+            onDismissRequest={showCapitalDialog=false},
+            containerColor=Panel,
+            title={Text("مبلغ ورود به معامله",color=Gold,fontWeight=FontWeight.Bold)},
+            text={
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text("سرمایه‌ای که می‌خواهی به این معامله دمو اختصاص بدهی را به USDT وارد کن.",color=White,fontSize=13.sp)
+                    OutlinedTextField(
+                        value=capitalText,
+                        onValueChange={capitalText=it.filter{ch->ch.isDigit()||ch=='.'||ch==','}},
+                        label={Text("سرمایه معامله (USDT)")},
+                        singleLine=true
+                    )
+                    Text("موجودی دمو: "+String.format(Locale.US,"%.2f USDT",balance),color=Muted,fontSize=11.sp)
+                    Text("ریسک محاسباتی: "+String.format(Locale.US,"%.2f USDT",((capitalValue?:0.0).coerceAtLeast(0.0)*risk/100.0)),color=Muted,fontSize=11.sp)
+                    if(capitalValue==null||!capitalValue.isFinite()||capitalValue<=0.0||capitalValue>balance){
+                        Text("مبلغ باید بیشتر از صفر و حداکثر برابر موجودی دمو باشد.",color=Red,fontSize=11.sp)
+                    }
+                }
+            },
+            confirmButton={
+                TextButton(
+                    enabled=capitalValue!=null&&capitalValue.isFinite()&&capitalValue>0.0&&capitalValue<=balance,
+                    onClick={capitalValue?.let{onOpen(it);showCapitalDialog=false}}
+                ){Text("تأیید و باز کردن معامله",color=Gold)}
+            },
+            dismissButton={TextButton(onClick={showCapitalDialog=false}){Text("انصراف",color=Muted)}}
+        )
     }
 }
 
