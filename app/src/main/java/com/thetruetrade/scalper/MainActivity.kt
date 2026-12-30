@@ -324,6 +324,11 @@ private fun TradeMohammadApp(){
                     }else if(position==null&&s!=null&&s.side!="WAIT"){
                         speak("داده قیمت تازه نیست؛ بعد از به‌روزرسانی بازار دوباره تلاش کن.")
                     }
+                ,{
+                    val closeIntent=Intent(context,MarketMonitorService::class.java).setAction(MarketMonitorService.ACTION_CLOSE_DEMO_POSITION)
+                    if(android.os.Build.VERSION.SDK_INT>=android.os.Build.VERSION_CODES.O)context.startForegroundService(closeIntent)
+                    else context.startService(closeIntent)
+                    speak("درخواست بستن معامله دمو ارسال شد.")
                 })
                 1->MarketsScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},scanResults,scanUpdatedAtMillis)
                 2->AnalysisScreen(selected,signal,candles,timeframe,{timeframe=it;candles=emptyList()},{speak(it)})
@@ -351,7 +356,7 @@ private fun TradeMohammadApp(){
 }
 
 @Composable
-private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->Unit,timeframe:String,onTimeframe:(String)->Unit,candles:List<Candle>,signal:Signal?,position:DemoPosition?,balance:Double,autoDemo:Boolean,onAuto:(Boolean)->Unit,risk:Float,marketFresh:Boolean,onOpen:()->Unit){
+private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->Unit,timeframe:String,onTimeframe:(String)->Unit,candles:List<Candle>,signal:Signal?,position:DemoPosition?,balance:Double,autoDemo:Boolean,onAuto:(Boolean)->Unit,risk:Float,marketFresh:Boolean,onOpen:()->Unit,onClose:()->Unit){
     Column(Modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).background(Panel).padding(7.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             markets.take(20).forEach{m->Surface(color=if(m.symbol==selected)Color(0xFF3B321B)else Panel2,shape=RoundedCornerShape(7.dp),modifier=Modifier.clickable{onSelect(m.symbol)}){
@@ -398,6 +403,7 @@ private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->
             Card(Modifier.fillMaxWidth().padding(horizontal=10.dp),colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(11.dp)){
                 Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                     Column(Modifier.weight(1f)){Text("معامله خودکار دمو",color=White,fontWeight=FontWeight.Bold);Text(if(position==null)"بدون موقعیت باز" else position.symbol+" • "+position.side+" • ورود "+formatPrice(position.entry),color=Muted,fontSize=10.sp)}
+                    if(position!=null)TextButton(onClick=onClose){Text("بستن معامله",color=Red,fontWeight=FontWeight.Bold)}
                     Switch(checked=autoDemo,onCheckedChange=onAuto,colors=SwitchDefaults.colors(checkedThumbColor=Gold,checkedTrackColor=Color(0xFF6C5518)))
                 }
             }
@@ -502,7 +508,7 @@ private fun ReportsScreen(balance:Double,history:List<ClosedTrade>,position:Demo
         SmallMetric("معاملات بسته‌شده",history.size.toString(),Modifier.fillMaxWidth().padding(top=8.dp))
         SmallMetric("سود و زیان ثبت‌شده",String.format(Locale.US,"%+.2f USDT",history.sumOf{it.pnl-it.feeUsdt}),Modifier.fillMaxWidth().padding(top=8.dp))
         Text("سود و زیان خالص با کسر کارمزد و لغزش تنظیم‌شده محاسبه می‌شود؛ معاملات قدیمی‌تر ممکن است پیش از فعال شدن این تنظیمات ثبت شده باشند.",color=Muted,fontSize=10.sp,modifier=Modifier.padding(top=5.dp))
-        SmallMetric("نرخ برد",if(history.isEmpty())"—" else String.format(Locale.US,"%.1f%%",history.count{it.pnl>0}.toDouble()/history.size*100),Modifier.fillMaxWidth().padding(top=8.dp))
+        SmallMetric("نرخ برد",if(history.isEmpty())"—" else String.format(Locale.US,"%.1f%%",history.count{it.pnl-it.feeUsdt>0}.toDouble()/history.size*100),Modifier.fillMaxWidth().padding(top=8.dp))
         SmallMetric("میانگین هر معامله",if(history.isEmpty())"—" else String.format(Locale.US,"%+.2f USDT",history.sumOf{it.pnl-it.feeUsdt}/history.size),Modifier.fillMaxWidth().padding(top=8.dp))
         if(position!=null)Text("موقعیت باز: "+position.symbol+" / "+position.side+" • "+formatPrice(position.entry),color=Gold,modifier=Modifier.padding(top=12.dp))
         Text("تاریخچه ذخیره‌شده معاملات",color=White,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=16.dp,bottom=8.dp))
