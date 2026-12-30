@@ -101,6 +101,7 @@ private fun TradeMohammadApp(){
     val latestMarkets by rememberUpdatedState(markets)
     val latestAuto by rememberUpdatedState(autoDemo)
     val latestRisk by rememberUpdatedState(risk)
+    val latestSlippage by rememberUpdatedState(slippagePercent)
     val latestBalance by rememberUpdatedState(balance)
     val latestSignalKey by rememberUpdatedState(lastAutoSignalKey)
     val latestSelected by rememberUpdatedState(selected)
@@ -235,7 +236,7 @@ private fun TradeMohammadApp(){
                 if(candleKey!=latestSignalKey){
                     val freshMarkets=latestMarkets
                     val freshMarket=freshMarkets.firstOrNull{it.symbol==pick.symbol}
-                    val freshSignal=freshMarket?.let{rebaseSignal(pick.signal,it.price)}
+                    val freshSignal=freshMarket?.let{applyEntrySlippage(rebaseSignal(pick.signal,it.price),latestSlippage.toDouble())}
                     val quoteRate=quoteToUsdtRate(pick.symbol,freshMarkets)
                     if(freshSignal!=null&&quoteRate>0.0){
                         val qty=calculateDemoQuantity(latestBalance,latestRisk.toDouble(),freshSignal.entry,freshSignal.stop,quoteRate)
@@ -309,7 +310,7 @@ private fun TradeMohammadApp(){
                     val s=signal
                     if(position==null&&s!=null&&s.side!="WAIT"&&marketFresh&&System.currentTimeMillis()-marketUpdatedAtMillis<=25000L){
                         val currentPrice=markets.firstOrNull{it.symbol==selected}?.price?:s.entry
-                        val liveSignal=rebaseSignal(s,currentPrice)
+                        val liveSignal=applyEntrySlippage(rebaseSignal(s,currentPrice),slippagePercent.toDouble())
                         val quoteRate=quoteToUsdtRate(selected,markets)
                         val qty=calculateDemoQuantity(balance,risk.toDouble(),liveSignal.entry,liveSignal.stop,quoteRate)
                         if(qty>0.0){
@@ -762,6 +763,19 @@ internal fun rebaseSignal(signal:Signal,currentPrice:Double):Signal{
     return signal.copy(entry=currentPrice,stop=stop,target=target)
 }
 internal fun learnerMayInfluence(samples:Int,validationSamples:Int,validationAccuracy:Double):Boolean = samples>=30&&validationSamples>=20&&validationAccuracy.isFinite()&&validationAccuracy>=0.55
+
+internal fun applyEntrySlippage(signal:Signal,slippagePercent:Double):Signal{
+    if(!slippagePercent.isFinite()||slippagePercent<0.0||slippagePercent>5.0||
+        !signal.entry.isFinite()||signal.entry<=0.0||
+        !signal.stop.isFinite()||!signal.target.isFinite())return signal
+    val fraction=slippagePercent/100.0
+    val adjustedEntry=if(signal.side=="LONG")signal.entry*(1.0+fraction)
+        else if(signal.side=="SHORT")signal.entry*(1.0-fraction) else return signal
+    val shift=adjustedEntry-signal.entry
+    val adjusted=signal.copy(entry=adjustedEntry,stop=signal.stop+shift,target=signal.target+shift)
+    return adjusted.takeIf{it.entry>0.0&&it.stop>0.0&&it.target>0.0&&
+        (if(it.side=="LONG")it.stop<it.entry&&it.target>it.entry else it.stop>it.entry&&it.target<it.entry)}?:signal
+}
 
 internal fun mergeCandles(first:List<Candle>,second:List<Candle>):List<Candle>{
     val byTime=LinkedHashMap<Long,Candle>()
