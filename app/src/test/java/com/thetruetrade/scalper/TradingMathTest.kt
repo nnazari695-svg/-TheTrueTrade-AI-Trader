@@ -112,6 +112,26 @@ class TradingMathTest {
     }
 
     @Test
+    fun entrySlippageWorsensLongAndShortFillWithoutChangingRiskDistances() {
+        val long = applyEntrySlippage(Signal("LONG", 80, 100.0, 90.0, 120.0, ""), 0.1)
+        assertEquals(100.1, long.entry, 0.000001)
+        assertEquals(90.1, long.stop, 0.000001)
+        assertEquals(120.1, long.target, 0.000001)
+
+        val short = applyEntrySlippage(Signal("SHORT", 80, 100.0, 110.0, 80.0, ""), 0.1)
+        assertEquals(99.9, short.entry, 0.000001)
+        assertEquals(109.9, short.stop, 0.000001)
+        assertEquals(79.9, short.target, 0.000001)
+    }
+
+    @Test
+    fun invalidEntrySlippageDoesNotCreateInvalidSignal() {
+        val signal = Signal("SHORT", 80, 100.0, 110.0, 80.0, "")
+        assertEquals(signal, applyEntrySlippage(signal, Double.NaN))
+        assertEquals(signal, applyEntrySlippage(signal, 6.0))
+    }
+
+    @Test
     fun websocketCandleUpdateReplacesOlderRestCopy() {
         val old = Candle(60L, 100.0, 105.0, 99.0, 102.0, 10.0)
         val updated = Candle(60L, 100.0, 108.0, 99.0, 107.0, 15.0)
