@@ -326,7 +326,11 @@ private fun TradeMohammadApp(){
                         speak("داده قیمت تازه نیست؛ بعد از به‌روزرسانی بازار دوباره تلاش کن.")
                     }
                 },{
-                    val closeIntent=Intent(context,MarketMonitorService::class.java).setAction(MarketMonitorService.ACTION_CLOSE_DEMO_POSITION)
+                    val currentPosition=position
+                    val closeIntent=Intent(context,MarketMonitorService::class.java)
+                        .setAction(MarketMonitorService.ACTION_CLOSE_DEMO_POSITION)
+                        .putExtra(MarketMonitorService.EXTRA_POSITION_SYMBOL,currentPosition?.symbol)
+                        .putExtra(MarketMonitorService.EXTRA_POSITION_OPENED_AT,currentPosition?.openedAtMillis?:0L)
                     if(android.os.Build.VERSION.SDK_INT>=android.os.Build.VERSION_CODES.O)context.startForegroundService(closeIntent)
                     else context.startService(closeIntent)
                     speak("درخواست بستن معامله دمو ارسال شد.")
