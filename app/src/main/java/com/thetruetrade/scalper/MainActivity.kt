@@ -783,6 +783,9 @@ internal fun applyEntrySlippage(signal:Signal,slippagePercent:Double):Signal{
         (if(it.side=="LONG")it.stop<it.entry&&it.target>it.entry else it.stop>it.entry&&it.target<it.entry)}?:signal
 }
 
+internal fun nextCompletedCandleCursor(currentFrom:Long,completed:List<Candle>):Long =
+    completed.maxOfOrNull{it.time}?.plus(60L) ?: currentFrom
+
 internal fun mergeCandles(first:List<Candle>,second:List<Candle>):List<Candle>{
     val byTime=LinkedHashMap<Long,Candle>()
     first.forEach{byTime[it.time]=it}
