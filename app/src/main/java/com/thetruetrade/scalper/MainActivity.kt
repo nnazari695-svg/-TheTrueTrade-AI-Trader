@@ -529,8 +529,8 @@ private fun SettingsScreen(owner:String,risk:Float,onRisk:(Float)->Unit,auto:Boo
         Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
             Text("هوش مصنوعی یادگیرنده روی دستگاه",color=Gold,fontWeight=FontWeight.Bold)
             Text("معاملات آموزشی: "+learningSamples+" • نرخ برد: "+String.format(Locale.US,"%.1f%%",learningWinRate*100),color=White,fontSize=12.sp)
-            Text("ارزیابی پیش‌بینی‌های قبلی: "+validationSamples+" • دقت اخیر: "+String.format(Locale.US,"%.1f%%",validationAccuracy*100),color=White,fontSize=12.sp)
-            Text(if(learningValidated)"مدل فقط پس از حداقل ۳۰ نمونه آموزشی، ۲۰ پیش‌بینی ارزیابی‌شده و دقت اخیر حداقل ۵۵٪ در امتیاز سیگنال اثر می‌گذارد." else "مدل فعلاً در حالت آزمایشی است و تا عبور از آزمون ارزیابی اخیر، امتیاز سیگنال را تغییر نمی‌دهد.",color=Muted,fontSize=10.sp)
+            Text("ارزیابی پیش‌بینی‌های قبلی: "+validationSamples+" • دقت متوازن اخیر: "+String.format(Locale.US,"%.1f%%",validationAccuracy*100),color=White,fontSize=12.sp)
+            Text(if(learningValidated)"مدل فقط پس از حداقل ۳۰ نمونه آموزشی، ۲۰ پیش‌بینی ارزیابی‌شده و دقت متوازن حداقل ۵۵٪ در امتیاز سیگنال اثر می‌گذارد." else "مدل فعلاً در حالت آزمایشی است و تا عبور از آزمون ارزیابی اخیر، امتیاز سیگنال را تغییر نمی‌دهد.",color=Muted,fontSize=10.sp)
         }}
         Card(colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){
             Text("ریسک هر معامله: "+String.format(Locale.US,"%.1f%%",risk),color=Gold);Slider(value=risk,onValueChange=onRisk,valueRange=0.25f..3f)
