@@ -703,16 +703,17 @@ internal fun closedCandles(candles:List<Candle>,intervalMinutes:Long,nowSeconds:
 }
 internal fun averageTrueRange(candles:List<Candle>,period:Int=14):Double?{
     if(period<=0||candles.size<period+1)return null
-    val start=candles.size-period
-    var total=0.0
-    for(i in start until candles.size){
+    val trueRanges=mutableListOf<Double>()
+    for(i in 1 until candles.size){
         val current=candles[i];val previousClose=candles[i-1].close
         if(!current.high.isFinite()||!current.low.isFinite()||!previousClose.isFinite())return null
         val trueRange=max(current.high-current.low,max(abs(current.high-previousClose),abs(current.low-previousClose)))
         if(!trueRange.isFinite()||trueRange<0.0)return null
-        total+=trueRange
+        trueRanges.add(trueRange)
     }
-    return (total/period).takeIf{it.isFinite()&&it>0.0}
+    var atr=trueRanges.take(period).average()
+    for(trueRange in trueRanges.drop(period))atr=(atr*(period-1)+trueRange)/period
+    return atr.takeIf{it.isFinite()&&it>=0.0}
 }
 
 internal fun rsi(values:List<Double>):Double{
