@@ -102,7 +102,7 @@ class MarketMonitorService : Service() {
                 val position = parsedPosition
                 ensureRealtime(position.symbol)
                 val now = System.currentTimeMillis()
-                if (now - lastMarketFetch >= 10000L) {
+                if (now - lastMarketFetch >= 15000L) {
                     val received = fetchMarkets()
                     if (received.isNotEmpty()) {
                         latestMarkets = received
@@ -122,7 +122,7 @@ class MarketMonitorService : Service() {
                 val wsCandles = synchronized(candleLock) { realtimeCandles.toList() }
                 if (wsCandles.isNotEmpty()) latestCandles = mergeCandles(latestCandles, wsCandles)
                 val wsFresh = realtimePriceAt > 0L && System.currentTimeMillis() - realtimePriceAt <= 20000L
-                val restFresh = latestMarketFetch > 0L && System.currentTimeMillis() - latestMarketFetch <= 30000L
+                val restFresh = latestMarketFetch > 0L && System.currentTimeMillis() - latestMarketFetch <= 35000L
                 if (wsFresh || restFresh) {
                     val live = if (wsFresh) realtimePrice else latestMarkets.firstOrNull { it.symbol == position.symbol }?.price
                     val completedCandles = latestCandles.filter { it.time + 60L <= System.currentTimeMillis() / 1000L }
@@ -237,9 +237,6 @@ class MarketMonitorService : Service() {
         realtimeSymbol = ""
         if (old != null) try { old.close(1000L) } catch (_: Exception) { }
     }
-
-    private fun mergeCandles(first: List<Candle>, second: List<Candle>): List<Candle> =
-        (first + second).distinctBy { it.time }.sortedBy { it.time }.takeLast(240)
 
     private fun parsePosition(raw: String): DemoPosition? = try {
         val j = JSONObject(raw)
