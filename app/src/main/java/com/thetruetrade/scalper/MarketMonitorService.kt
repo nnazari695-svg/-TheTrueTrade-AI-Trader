@@ -23,7 +23,7 @@ import org.json.JSONObject
  */
 class MarketMonitorService : Service() {
     @Volatile private var running = false
-    @Volatile private var manualCloseRequested = false
+    @Volatile private var manualCloseTargetKey: String? = null
     private var worker: Thread? = null
     @Volatile private var realtimeClient: Client? = null
     @Volatile private var realtimeSymbol: String = ""
@@ -43,7 +43,11 @@ class MarketMonitorService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_CLOSE_DEMO_POSITION) manualCloseRequested = true
+        if (intent?.action == ACTION_CLOSE_DEMO_POSITION) {
+            val symbol = intent.getStringExtra(EXTRA_POSITION_SYMBOL).orEmpty()
+            val openedAt = intent.getLongExtra(EXTRA_POSITION_OPENED_AT, 0L)
+            manualCloseTargetKey = if (symbol.isNotBlank() && openedAt > 0L) "$symbol:$openedAt" else null
+        }
         val notification: Notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
                 .setContentTitle("Trade Mohammad")
@@ -123,7 +127,7 @@ class MarketMonitorService : Service() {
                     historicalExitPrice = null
                     latestCandles = emptyList()
                     lastCandleFetch = 0L
-                    if (!firstPositionForThisWorker) manualCloseRequested = false
+                    // A manual close is bound to its exact position key; never transfer it to a new trade.
                 }
                 ensureRealtime(position.symbol)
                 val now = System.currentTimeMillis()
@@ -167,7 +171,8 @@ class MarketMonitorService : Service() {
                 if (wsFresh || restFresh) {
                     val live = if (wsFresh) realtimePrice else latestMarkets.firstOrNull { it.symbol == position.symbol }?.price
                     val completedCandles = latestCandles.filter { it.time + 60L <= System.currentTimeMillis() / 1000L }
-                    val exit = if (manualCloseRequested) live?.takeIf { it.isFinite() && it > 0.0 }
+                    val manualCloseForPosition = manualCloseTargetKey == positionKey
+                    val exit = if (manualCloseForPosition) live?.takeIf { it.isFinite() && it > 0.0 }
                         else historicalExitPrice ?: resolveDemoExitPrice(position, live, wsFresh || restFresh, completedCandles)
                     if (exit != null) {
                         val quoteRate = quoteToUsdtRate(position.symbol, latestMarkets)
@@ -197,7 +202,7 @@ class MarketMonitorService : Service() {
                                 .apply()
                             learner.recordOutcome(position.modelPrediction, net > 0.0)
                             if (position.features.isNotEmpty()) learner.learn(position.features, net > 0.0)
-                            manualCloseRequested = false
+                            if (manualCloseForPosition) manualCloseTargetKey = null
                             sendBroadcast(Intent(ACTION_POSITION_CLOSED).setPackage(packageName))
                             stopSelf()
                             break
@@ -322,6 +327,8 @@ class MarketMonitorService : Service() {
     companion object {
         const val ACTION_POSITION_CLOSED = "com.thetruetrade.scalper.POSITION_CLOSED"
         const val ACTION_CLOSE_DEMO_POSITION = "com.thetruetrade.scalper.CLOSE_DEMO_POSITION"
+        const val EXTRA_POSITION_SYMBOL = "position_symbol"
+        const val EXTRA_POSITION_OPENED_AT = "position_opened_at"
         const val CHANNEL_ID = "trade_mohammad_monitor"
         const val NOTIFICATION_ID = 2401
     }
