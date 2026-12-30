@@ -112,12 +112,10 @@ class MarketMonitorService : Service() {
                 // Migrate older saved positions once so their opening timestamp stays stable
                 // across service restarts and the historical-candle cursor does not keep resetting.
                 val storedOpenedAt = try { JSONObject(raw).optLong("openedAtMillis", 0L) } catch (_: Exception) { 0L }
-                if (storedOpenedAt <= 0L || !position.feePercentAtOpen.isFinite() || !position.slippagePercentAtOpen.isFinite()) {
+                if (storedOpenedAt <= 0L) {
                     try {
                         val migrated = JSONObject(raw)
                             .put("openedAtMillis", position.openedAtMillis)
-                            .put("feePercentAtOpen", position.feePercentAtOpen.takeIf { it.isFinite() } ?: prefs.getFloat("fee_percent", 0.1f).toDouble().coerceIn(0.0, 1.0))
-                            .put("slippagePercentAtOpen", position.slippagePercentAtOpen.takeIf { it.isFinite() } ?: prefs.getFloat("slippage_percent", 0.05f).toDouble().coerceIn(0.0, 0.5))
                         prefs.edit().putString("open_position", migrated.toString()).commit()
                     } catch (_: Exception) { }
                 }
@@ -298,7 +296,8 @@ class MarketMonitorService : Service() {
             j.getDouble("stop"), j.getDouble("target"), j.getDouble("quantity"),
             (0 until a.length()).map { a.getDouble(it) },
             j.optLong("openedAtMillis", System.currentTimeMillis()),
-            j.optDouble("modelPrediction", 0.5)
+            j.optDouble("modelPrediction", 0.5),
+            j.optDouble("feePercentAtOpen", 0.1), j.optDouble("slippagePercentAtOpen", 0.05)
         )
         p.takeIf {
             it.symbol.isNotBlank() && (it.side == "LONG" || it.side == "SHORT") &&
