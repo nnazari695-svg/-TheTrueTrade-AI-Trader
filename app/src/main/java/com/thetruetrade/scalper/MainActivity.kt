@@ -58,8 +58,8 @@ data class Market(val symbol:String,val label:String,val price:Double,val change
 data class Candle(val time:Long,val open:Double,val high:Double,val low:Double,val close:Double,val volume:Double)
 data class Signal(val side:String,val score:Int,val entry:Double,val stop:Double,val target:Double,val reason:String,val candleTime:Long=0L)
 data class ScanPick(val symbol:String,val price:Double,val change:Double,val signal:Signal,val candleTime:Long,val features:List<Double>,val modelPrediction:Double=0.5)
-data class DemoPosition(val symbol:String,val side:String,val entry:Double,val stop:Double,val target:Double,val quantity:Double,val features:List<Double> = emptyList(),val openedAtMillis:Long = System.currentTimeMillis(),val modelPrediction:Double=0.5,val feePercentAtOpen:Double=Double.NaN,val slippagePercentAtOpen:Double=Double.NaN)
-data class ClosedTrade(val symbol:String,val side:String,val entry:Double,val exit:Double,val pnl:Double,val closedAtMillis:Long = System.currentTimeMillis(),val durationMillis:Long = 0L,val feeUsdt:Double = 0.0,val netPnlUsdt:Double=Double.NaN)
+data class DemoPosition(val symbol:String,val side:String,val entry:Double,val stop:Double,val target:Double,val quantity:Double,val features:List<Double> = emptyList(),val openedAtMillis:Long = System.currentTimeMillis(),val modelPrediction:Double=0.5,val feePercentAtOpen:Double=0.1,val slippagePercentAtOpen:Double=0.05)
+data class ClosedTrade(val symbol:String,val side:String,val entry:Double,val exit:Double,val pnl:Double,val closedAtMillis:Long = System.currentTimeMillis(),val durationMillis:Long = 0L,val feeUsdt:Double = 0.0,val netPnlUsdt:Double=0.0)
 
 class MainActivity:ComponentActivity(){
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{TradeMohammadApp()}}
@@ -511,16 +511,16 @@ private fun ReportsScreen(balance:Double,history:List<ClosedTrade>,position:Demo
         Text("گزارش معاملات دمو",color=Gold,fontSize=18.sp,fontWeight=FontWeight.Bold)
         SmallMetric("موجودی",String.format(Locale.US,"%.2f USDT",balance),Modifier.fillMaxWidth().padding(top=10.dp))
         SmallMetric("معاملات بسته‌شده",history.size.toString(),Modifier.fillMaxWidth().padding(top=8.dp))
-        SmallMetric("سود و زیان ثبت‌شده",String.format(Locale.US,"%+.2f USDT",history.sumOf{if(it.netPnlUsdt.isFinite())it.netPnlUsdt else it.pnl-it.feeUsdt}),Modifier.fillMaxWidth().padding(top=8.dp))
+        SmallMetric("سود و زیان ثبت‌شده",String.format(Locale.US,"%+.2f USDT",history.sumOf{it.netPnlUsdt}),Modifier.fillMaxWidth().padding(top=8.dp))
         Text("سود و زیان خالص با کسر کارمزد و لغزش تنظیم‌شده محاسبه می‌شود؛ معاملات قدیمی‌تر ممکن است پیش از فعال شدن این تنظیمات ثبت شده باشند.",color=Muted,fontSize=10.sp,modifier=Modifier.padding(top=5.dp))
-        SmallMetric("نرخ برد",if(history.isEmpty())"—" else String.format(Locale.US,"%.1f%%",history.count{(if(it.netPnlUsdt.isFinite())it.netPnlUsdt else it.pnl-it.feeUsdt)>0}.toDouble()/history.size*100),Modifier.fillMaxWidth().padding(top=8.dp))
-        SmallMetric("میانگین هر معامله",if(history.isEmpty())"—" else String.format(Locale.US,"%+.2f USDT",history.sumOf{if(it.netPnlUsdt.isFinite())it.netPnlUsdt else it.pnl-it.feeUsdt}/history.size),Modifier.fillMaxWidth().padding(top=8.dp))
+        SmallMetric("نرخ برد",if(history.isEmpty())"—" else String.format(Locale.US,"%.1f%%",history.count{it.netPnlUsdt>0}.toDouble()/history.size*100),Modifier.fillMaxWidth().padding(top=8.dp))
+        SmallMetric("میانگین هر معامله",if(history.isEmpty())"—" else String.format(Locale.US,"%+.2f USDT",history.sumOf{it.netPnlUsdt}/history.size),Modifier.fillMaxWidth().padding(top=8.dp))
         if(position!=null)Text("موقعیت باز: "+position.symbol+" / "+position.side+" • "+formatPrice(position.entry),color=Gold,modifier=Modifier.padding(top=12.dp))
         Text("تاریخچه ذخیره‌شده معاملات",color=White,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=16.dp,bottom=8.dp))
         LazyColumn(verticalArrangement=Arrangement.spacedBy(6.dp)){
             items(history){t->Row(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(8.dp)).padding(11.dp),horizontalArrangement=Arrangement.SpaceBetween){
                 Column(Modifier.weight(1f)){Text(t.symbol+" • "+t.side,color=White,fontWeight=FontWeight.Bold);Text("ورود "+formatPrice(t.entry)+" / خروج "+formatPrice(t.exit),color=Muted,fontSize=10.sp);Text("زمان: "+if(t.closedAtMillis>0)java.text.SimpleDateFormat("yyyy/MM/dd HH:mm",Locale.getDefault()).format(java.util.Date(t.closedAtMillis)) else "قدیمی",color=Muted,fontSize=9.sp);Text("مدت: "+formatDuration(t.durationMillis),color=Muted,fontSize=9.sp)}
-                Text(String.format(Locale.US,"%+.2f USDT",if(t.netPnlUsdt.isFinite())t.netPnlUsdt else t.pnl-t.feeUsdt),color=if(t.pnl-t.feeUsdt>=0)Green else Red,fontWeight=FontWeight.Bold)
+                Text(String.format(Locale.US,"%+.2f USDT",t.netPnlUsdt),color=if(t.pnl-t.feeUsdt>=0)Green else Red,fontWeight=FontWeight.Bold)
             }}
         }
     }
@@ -586,7 +586,7 @@ private fun loadPosition(raw:String?):DemoPosition? = try{
         val a=j.optJSONArray("features")?:JSONArray()
         val p=DemoPosition(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
             j.getDouble("stop"),j.getDouble("target"),j.getDouble("quantity"),
-            (0 until a.length()).map{a.getDouble(it)},j.optLong("openedAtMillis",System.currentTimeMillis()),j.optDouble("modelPrediction",0.5),j.optDouble("feePercentAtOpen",Double.NaN),j.optDouble("slippagePercentAtOpen",Double.NaN))
+            (0 until a.length()).map{a.getDouble(it)},j.optLong("openedAtMillis",System.currentTimeMillis()),j.optDouble("modelPrediction",0.5),j.optDouble("feePercentAtOpen",0.1),j.optDouble("slippagePercentAtOpen",0.05))
         p.takeIf{it.symbol.isNotBlank()&&(it.side=="LONG"||it.side=="SHORT")&&it.entry.isFinite()&&it.stop.isFinite()&&it.target.isFinite()&&it.quantity.isFinite()&&it.entry>0.0&&it.stop>0.0&&it.target>0.0&&it.quantity>0.0&&it.features.all{v->v.isFinite()}&&(if(it.side=="LONG")it.stop<it.entry&&it.target>it.entry else it.stop>it.entry&&it.target<it.entry)}
     }
 }catch(_:Exception){null}
@@ -600,7 +600,7 @@ private fun loadHistory(raw:String?):List<ClosedTrade> = try{
     if(raw.isNullOrBlank()) emptyList() else JSONArray(raw).let{a->
         (0 until a.length()).mapNotNull{i->try{a.getJSONObject(i).let{j->
             val t=ClosedTrade(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
-                j.getDouble("exit"),j.getDouble("pnl"),j.optLong("closedAtMillis",0L),j.optLong("durationMillis",0L),j.optDouble("feeUsdt",0.0),j.optDouble("netPnlUsdt",Double.NaN))
+                j.getDouble("exit"),j.getDouble("pnl"),j.optLong("closedAtMillis",0L),j.optLong("durationMillis",0L),j.optDouble("feeUsdt",0.0),j.optDouble("netPnlUsdt",j.optDouble("pnl",0.0)-j.optDouble("feeUsdt",0.0)))
             t.takeIf{it.symbol.isNotBlank()&&(it.side=="LONG"||it.side=="SHORT")&&it.entry.isFinite()&&it.exit.isFinite()&&it.pnl.isFinite()&&it.feeUsdt.isFinite()&&it.entry>0.0&&it.exit>0.0&&it.feeUsdt>=0.0&&it.durationMillis>=0L}
         }}catch(_:Exception){null}}.take(500)
     }
