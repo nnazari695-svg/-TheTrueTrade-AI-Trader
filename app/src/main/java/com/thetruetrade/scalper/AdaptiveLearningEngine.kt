@@ -22,11 +22,13 @@ internal fun balancedClassificationAccuracy(samples: List<Pair<Double, Boolean>>
  */
 class AdaptiveLearningEngine(context: Context) {
     private val prefs = context.getSharedPreferences("trade_mohammad_learning_v1", Context.MODE_PRIVATE)
-    private val weights = DoubleArray(FEATURE_COUNT) { i -> prefs.getFloat("w_$i", 0f).toDouble() }
-    private var bias = prefs.getFloat("bias", 0f).toDouble()
-    @Volatile var samples: Int = prefs.getInt("samples", 0)
+    private val weights = DoubleArray(FEATURE_COUNT) { i ->
+        prefs.getFloat("w_$i", 0f).toDouble().let { if (it.isFinite()) it.coerceIn(-4.0, 4.0) else 0.0 }
+    }
+    private var bias = prefs.getFloat("bias", 0f).toDouble().let { if (it.isFinite()) it.coerceIn(-4.0, 4.0) else 0.0 }
+    @Volatile var samples: Int = prefs.getInt("samples", 0).coerceAtLeast(0)
         private set
-    @Volatile var wins: Int = prefs.getInt("wins", 0)
+    @Volatile var wins: Int = prefs.getInt("wins", 0).coerceIn(0, samples)
         private set
 
     private val recentValidation = loadValidation()
@@ -60,6 +62,7 @@ class AdaptiveLearningEngine(context: Context) {
         if (features.size != FEATURE_COUNT || features.any { !it.isFinite() }) return 0.5
         var z = bias
         for (i in weights.indices) z += weights[i] * features[i].coerceIn(-3.0, 3.0)
+        if (!z.isFinite()) return 0.5
         return 1.0 / (1.0 + exp(-z.coerceIn(-20.0, 20.0)))
     }
 
@@ -75,9 +78,10 @@ class AdaptiveLearningEngine(context: Context) {
         bias = (bias + rate * error).coerceIn(-4.0, 4.0)
         samples += 1
         if (profitable) wins += 1
-        prefs.edit().putFloat("bias", bias.toFloat()).putInt("samples", samples)
-            .putInt("wins", wins).apply()
-        weights.forEachIndexed { i, value -> prefs.edit().putFloat("w_$i", value.toFloat()).apply() }
+        val editor = prefs.edit().putFloat("bias", bias.toFloat()).putInt("samples", samples)
+            .putInt("wins", wins)
+        weights.forEachIndexed { i, value -> editor.putFloat("w_$i", value.toFloat()) }
+        editor.apply()
     }
 
     companion object {
