@@ -582,13 +582,23 @@ private fun encodePosition(p:DemoPosition):String = JSONObject()
     .put("target",p.target).put("quantity",p.quantity)
     .put("features",JSONArray().also{a->p.features.forEach{a.put(it)}}).put("openedAtMillis",p.openedAtMillis).put("modelPrediction",p.modelPrediction).put("feePercentAtOpen",p.feePercentAtOpen).put("slippagePercentAtOpen",p.slippagePercentAtOpen).toString()
 
+internal fun isValidDemoPosition(p:DemoPosition):Boolean =
+    p.symbol.isNotBlank()&&(p.side=="LONG"||p.side=="SHORT")&&
+    p.entry.isFinite()&&p.stop.isFinite()&&p.target.isFinite()&&p.quantity.isFinite()&&
+    p.entry>0.0&&p.stop>0.0&&p.target>0.0&&p.quantity>0.0&&p.openedAtMillis>0L&&
+    p.modelPrediction.isFinite()&&p.modelPrediction in 0.0..1.0&&
+    p.feePercentAtOpen.isFinite()&&p.feePercentAtOpen in 0.0..1.0&&
+    p.slippagePercentAtOpen.isFinite()&&p.slippagePercentAtOpen in 0.0..0.5&&
+    (p.features.isEmpty()||p.features.size==AdaptiveLearningEngine.FEATURE_COUNT)&&p.features.all{it.isFinite()}&&
+    (if(p.side=="LONG")p.stop<p.entry&&p.target>p.entry else p.stop>p.entry&&p.target<p.entry)
+
 private fun loadPosition(raw:String?):DemoPosition? = try{
     if(raw.isNullOrBlank()) null else JSONObject(raw).let{j->
         val a=j.optJSONArray("features")?:JSONArray()
         val p=DemoPosition(j.getString("symbol"),j.getString("side"),j.getDouble("entry"),
             j.getDouble("stop"),j.getDouble("target"),j.getDouble("quantity"),
             (0 until a.length()).map{a.getDouble(it)},j.optLong("openedAtMillis",System.currentTimeMillis()),j.optDouble("modelPrediction",0.5),j.optDouble("feePercentAtOpen",0.1),j.optDouble("slippagePercentAtOpen",0.05))
-        p.takeIf{it.symbol.isNotBlank()&&(it.side=="LONG"||it.side=="SHORT")&&it.entry.isFinite()&&it.stop.isFinite()&&it.target.isFinite()&&it.quantity.isFinite()&&it.entry>0.0&&it.stop>0.0&&it.target>0.0&&it.quantity>0.0&&it.feePercentAtOpen.isFinite()&&it.feePercentAtOpen in 0.0..1.0&&it.slippagePercentAtOpen.isFinite()&&it.slippagePercentAtOpen in 0.0..0.5&&it.features.all{v->v.isFinite()}&&(if(it.side=="LONG")it.stop<it.entry&&it.target>it.entry else it.stop>it.entry&&it.target<it.entry)}
+        p.takeIf{isValidDemoPosition(it)}
     }
 }catch(_:Exception){null}
 
