@@ -239,14 +239,13 @@ class MarketMonitorService : Service() {
                     override fun onPublication(sub: Subscription, event: io.github.centrifugal.centrifuge.PublicationEvent) {
                         try {
                             val j = JSONObject(String(event.data, Charsets.UTF_8))
+                            val rawVolume = j.optDouble("v", 0.0)
                             val candle = Candle(
                                 j.getLong("t"), j.getDouble("o"), j.getDouble("h"),
-                                j.getDouble("l"), j.getDouble("c"), j.optDouble("v", 0.0)
+                                j.getDouble("l"), j.getDouble("c"),
+                                rawVolume.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
                             )
-                            if (candle.time > 0L && candle.open.isFinite() && candle.high.isFinite() &&
-                                candle.low.isFinite() && candle.close.isFinite() && candle.open > 0.0 &&
-                                candle.high >= maxOf(candle.open, candle.close) &&
-                                candle.low <= minOf(candle.open, candle.close)) {
+                            if (isValidCandle(candle)) {
                                 synchronized(candleLock) {
                                     val index = realtimeCandles.indexOfFirst { it.time == candle.time }
                                     if (index >= 0) realtimeCandles[index] = candle else realtimeCandles.add(candle)
