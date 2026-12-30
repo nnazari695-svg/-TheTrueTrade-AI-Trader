@@ -852,7 +852,7 @@ internal fun calculateDemoQuantity(
 ):Double{
     if(!balanceUsdt.isFinite()||!riskPercent.isFinite()||!entry.isFinite()||!stop.isFinite()||
         !quoteToUsdt.isFinite()||!feePercent.isFinite()||!slippagePercent.isFinite())return 0.0
-    if(balanceUsdt<=0.0||riskPercent<=0.0||entry<=0.0||stop<=0.0||quoteToUsdt<=0.0||
+    if(balanceUsdt<=0.0||riskPercent<=0.0||entry<=0.0||stop<=0.0||stop==entry||quoteToUsdt<=0.0||
         feePercent !in 0.0..1.0||slippagePercent !in 0.0..0.5)return 0.0
     val equityQuote=balanceUsdt*quoteToUsdt
     val slip=slippagePercent/100.0
