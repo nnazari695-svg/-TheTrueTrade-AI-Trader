@@ -23,6 +23,7 @@ import org.json.JSONObject
  */
 class MarketMonitorService : Service() {
     @Volatile private var running = false
+    @Volatile private var manualCloseRequested = false
     private var worker: Thread? = null
     @Volatile private var realtimeClient: Client? = null
     @Volatile private var realtimeSymbol: String = ""
@@ -42,6 +43,7 @@ class MarketMonitorService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_CLOSE_DEMO_POSITION) manualCloseRequested = true
         val notification: Notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
                 .setContentTitle("Trade Mohammad")
@@ -126,7 +128,8 @@ class MarketMonitorService : Service() {
                 if (wsFresh || restFresh) {
                     val live = if (wsFresh) realtimePrice else latestMarkets.firstOrNull { it.symbol == position.symbol }?.price
                     val completedCandles = latestCandles.filter { it.time + 60L <= System.currentTimeMillis() / 1000L }
-                    val exit = resolveDemoExitPrice(position, live, wsFresh || restFresh, completedCandles)
+                    val exit = if (manualCloseRequested) live?.takeIf { it.isFinite() && it > 0.0 }
+                        else resolveDemoExitPrice(position, live, wsFresh || restFresh, completedCandles)
                     if (exit != null) {
                         val quoteRate = quoteToUsdtRate(position.symbol, latestMarkets)
                         if (quoteRate > 0.0) {
@@ -155,6 +158,7 @@ class MarketMonitorService : Service() {
                                 .apply()
                             learner.recordOutcome(position.modelPrediction, net > 0.0)
                             if (position.features.isNotEmpty()) learner.learn(position.features, net > 0.0)
+                            manualCloseRequested = false
                             sendBroadcast(Intent(ACTION_POSITION_CLOSED).setPackage(packageName))
                             stopSelf()
                             break
@@ -277,6 +281,7 @@ class MarketMonitorService : Service() {
 
     companion object {
         const val ACTION_POSITION_CLOSED = "com.thetruetrade.scalper.POSITION_CLOSED"
+        const val ACTION_CLOSE_DEMO_POSITION = "com.thetruetrade.scalper.CLOSE_DEMO_POSITION"
         const val CHANNEL_ID = "trade_mohammad_monitor"
         const val NOTIFICATION_ID = 2401
     }
