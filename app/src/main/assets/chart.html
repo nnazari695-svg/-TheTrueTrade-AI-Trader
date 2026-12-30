@@ -10,7 +10,7 @@ canvas{display:block;width:100%;height:100%;touch-action:pan-y}
 <script>
 (function(){
 const host=document.getElementById('chart'),status=document.getElementById('status');
-let rows=[],chart=null,candleSeries=null,volumeSeries=null,ema9=null,ema21=null;
+let rows=[],chart=null,candleSeries=null,volumeSeries=null,ema9=null,ema21=null,userNavigated=false;
 function avg(values,period){let out=[],k=2/(period+1),v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=0;i<values.length;i++){if(i>=period)v=(values[i]-v)*k+v;if(i>=period-1)out.push({time:rows[i].time,value:v});}return out;}
 function drawFallback(){
  host.innerHTML='';const canvas=document.createElement('canvas');host.appendChild(canvas);
@@ -21,7 +21,7 @@ function drawFallback(){
   ctx.fillStyle='#0b0e11';ctx.fillRect(0,0,w,h);
   if(!rows.length){ctx.fillStyle='#8994a3';ctx.fillText('Waiting for market data…',14,28);return;}
   const padL=8,padR=62,top=18,bottom=h-28,volTop=h*.82,plotW=w-padL-padR,visible=Math.max(12,Math.min(rows.length,Math.floor(plotW/6)));
-  start=Math.max(0,Math.min(start,rows.length-visible));const data=rows.slice(start,start+visible);
+  if(!userNavigated)start=Math.max(0,rows.length-visible);else start=Math.max(0,Math.min(start,rows.length-visible));const data=rows.slice(start,start+visible);
   let minP=Math.min(...data.map(x=>x.low)),maxP=Math.max(...data.map(x=>x.high));if(maxP===minP){maxP+=1;minP-=1;}
   const y=p=>top+(maxP-p)/(maxP-minP)*(volTop-top-8),step=plotW/visible,cw=Math.max(1,step*.62);
   ctx.strokeStyle='#17202a';ctx.lineWidth=1;ctx.fillStyle='#8994a3';ctx.font='10px Arial';
@@ -32,10 +32,10 @@ function drawFallback(){
   const closes=data.map(x=>x.close);[9,21].forEach((period,idx)=>{if(closes.length<period)return;const line=avg(closes,period);ctx.strokeStyle=idx?'#4c9aff':'#f0b90b';ctx.lineWidth=1.2;ctx.beginPath();line.forEach((p,i)=>{const x=padL+(i+period-1)*step+step/2;if(i===0)ctx.moveTo(x,y(p.value));else ctx.lineTo(x,y(p.value));});ctx.stroke();});
   ctx.fillStyle='#8994a3';ctx.fillText('VOL',padL, h-9);
  }
- canvas.addEventListener('pointerdown',e=>{dragX=e.clientX;canvas.setPointerCapture(e.pointerId);});
+ canvas.addEventListener('pointerdown',e=>{userNavigated=true;dragX=e.clientX;canvas.setPointerCapture(e.pointerId);});
  canvas.addEventListener('pointermove',e=>{if(dragX===null)return;const dx=e.clientX-dragX;const visible=Math.max(12,Math.floor((host.clientWidth-70)/6));start=Math.max(0,Math.min(rows.length-visible,start-Math.round(dx/6)));dragX=e.clientX;paint();});
  canvas.addEventListener('pointerup',()=>{dragX=null;});
- canvas.addEventListener('wheel',e=>{e.preventDefault();start=Math.max(0,Math.min(rows.length-12,start+(e.deltaY>0?5:-5)));paint();},{passive:false});
+ canvas.addEventListener('wheel',e=>{e.preventDefault();userNavigated=true;start=Math.max(0,Math.min(rows.length-12,start+(e.deltaY>0?5:-5)));paint();},{passive:false});
  new ResizeObserver(paint).observe(host);window._fallbackPaint=paint;paint();
 }
 function initLibrary(){
