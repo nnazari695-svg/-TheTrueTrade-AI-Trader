@@ -46,6 +46,20 @@ class AdaptiveLearningEngine(context: Context) {
     } catch (_: Exception) { mutableListOf() }
 
     @Synchronized
+    fun reload() {
+        for (i in weights.indices) {
+            weights[i] = prefs.getFloat("w_$i", 0f).toDouble()
+                .let { if (it.isFinite()) it.coerceIn(-4.0, 4.0) else 0.0 }
+        }
+        bias = prefs.getFloat("bias", 0f).toDouble()
+            .let { if (it.isFinite()) it.coerceIn(-4.0, 4.0) else 0.0 }
+        samples = prefs.getInt("samples", 0).coerceAtLeast(0)
+        wins = prefs.getInt("wins", 0).coerceIn(0, samples)
+        recentValidation.clear()
+        recentValidation.addAll(loadValidation())
+    }
+
+    @Synchronized
     fun recordOutcome(predictedProbability: Double, profitable: Boolean) {
         if (!predictedProbability.isFinite() || predictedProbability !in 0.0..1.0) return
         recentValidation.add(predictedProbability to profitable)
