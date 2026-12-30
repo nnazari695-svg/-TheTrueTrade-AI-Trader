@@ -573,7 +573,7 @@ private fun loadCandles(raw:String?):List<Candle> = try{
     if(raw.isNullOrBlank())emptyList() else JSONArray(raw).let{a->
         (0 until a.length()).mapNotNull{i->try{a.getJSONObject(i).let{j->
             Candle(j.getLong("time"),j.getDouble("open"),j.getDouble("high"),j.getDouble("low"),j.getDouble("close"),j.optDouble("volume",0.0))
-        }.takeIf{c->c.time>0L&&c.open.isFinite()&&c.high.isFinite()&&c.low.isFinite()&&c.close.isFinite()&&c.volume.isFinite()&&c.volume>=0.0&&c.open>0.0&&c.high>0.0&&c.low>0.0&&c.high>=max(c.open,c.close)&&c.low<=min(c.open,c.close)}}catch(_:Exception){null}}
+        }.takeIf{c->isValidCandle(c)}}catch(_:Exception){null}}
     }.distinctBy{it.time}.sortedBy{it.time}.takeLast(240)
 }catch(_:Exception){emptyList()}
 
@@ -643,11 +643,16 @@ internal fun fetchCandlesRange(symbol:String,resolution:String,from:Long,to:Long
         val n=min(t.length(),min(o.length(),min(h.length(),min(l.length(),c.length()))));val out=ArrayList<Candle>(min(n,500))
         for(i in 0 until n){
             val candle=Candle(t.optLong(i),o.optDouble(i),h.optDouble(i),l.optDouble(i),c.optDouble(i),v?.optDouble(i)?:0.0)
-            if(candle.time>=from&&candle.time<=to&&candle.time>0L&&candle.open.isFinite()&&candle.high.isFinite()&&candle.low.isFinite()&&candle.close.isFinite()&&candle.open>0.0&&candle.high>0.0&&candle.low>0.0&&candle.close>0.0&&candle.high>=max(candle.open,candle.close)&&candle.low<=min(candle.open,candle.close))out.add(candle.copy(volume=(candle.volume.takeIf{it.isFinite()&&it>=0.0}?:0.0)))
+            if(candle.time>=from&&candle.time<=to&&isValidCandle(candle))out.add(candle.copy(volume=(candle.volume.takeIf{it.isFinite()&&it>=0.0}?:0.0)))
         }
         out.distinctBy{it.time}.sortedBy{it.time}.takeLast(500)
     }catch(_:Exception){emptyList()}
 }
+
+internal fun isValidCandle(c:Candle):Boolean =
+    c.time>0L&&c.open.isFinite()&&c.high.isFinite()&&c.low.isFinite()&&c.close.isFinite()&&
+    c.volume.isFinite()&&c.volume>=0.0&&c.open>0.0&&c.high>0.0&&c.low>0.0&&c.close>0.0&&
+    c.high>=max(c.open,c.close)&&c.low<=min(c.open,c.close)&&c.high>=c.low
 
 private fun httpGet(address:String):String{
     val c=URL(address).openConnection() as HttpURLConnection
