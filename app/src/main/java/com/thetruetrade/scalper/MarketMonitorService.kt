@@ -83,6 +83,7 @@ class MarketMonitorService : Service() {
         var latestCandles = emptyList<Candle>()
         var nextCandleFrom = 0L
         var historicalExitPrice: Double? = null
+        var monitoredPositionKey = ""
 
         while (running && !Thread.currentThread().isInterrupted) {
             try {
@@ -104,6 +105,16 @@ class MarketMonitorService : Service() {
                     break
                 }
                 val position = parsedPosition
+                val positionKey = position.symbol + ":" + position.openedAtMillis
+                if (positionKey != monitoredPositionKey) {
+                    monitoredPositionKey = positionKey
+                    val openedSecond = position.openedAtMillis / 1000L
+                    nextCandleFrom = ((openedSecond + 59L) / 60L) * 60L
+                    historicalExitPrice = null
+                    latestCandles = emptyList()
+                    lastCandleFetch = 0L
+                    manualCloseRequested = false
+                }
                 ensureRealtime(position.symbol)
                 val now = System.currentTimeMillis()
                 if (now - lastMarketFetch >= 15000L) {
