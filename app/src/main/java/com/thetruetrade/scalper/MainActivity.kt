@@ -217,7 +217,7 @@ private fun TradeMohammadApp(){
                     val base=raw?.let{rebaseSignal(it,m.price)}
                     if(base!=null&&base.side!="WAIT"){
                         val features=AdaptiveLearningEngine.extract(one,five,fifteen,base.side)
-                        val prediction=if(learner.isValidated&&features.isNotEmpty())learner.probability(features) else 0.5
+                        val prediction=if(features.isNotEmpty())learner.probability(features) else 0.5
                         val scored=if(learner.isValidated&&features.isNotEmpty())base.copy(
                             score=(base.score*0.65+prediction*100.0*0.35).toInt().coerceIn(0,100),
                             reason=base.reason+" • اعتبارسنجی مدل "+String.format(Locale.US,"%.0f%%",learner.validationAccuracy*100)
@@ -314,7 +314,7 @@ private fun TradeMohammadApp(){
                         val quoteRate=quoteToUsdtRate(selected,markets)
                         val qty=calculateDemoQuantity(balance,risk.toDouble(),liveSignal.entry,liveSignal.stop,quoteRate)
                         if(qty>0.0){
-                            position=DemoPosition(selected,liveSignal.side,liveSignal.entry,liveSignal.stop,liveSignal.target,qty,learningFeatures,modelPrediction=if(learner.isValidated)aiProbability else 0.5)
+                            position=DemoPosition(selected,liveSignal.side,liveSignal.entry,liveSignal.stop,liveSignal.target,qty,learningFeatures,modelPrediction=if(learningFeatures.isNotEmpty())learner.probability(learningFeatures) else 0.5)
                             val manualSignalKey=selected+":"+liveSignal.side+":"+liveSignal.candleTime
                             if(liveSignal.candleTime>0L){
                                 lastAutoSignalKey=manualSignalKey
