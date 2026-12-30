@@ -387,6 +387,11 @@ private fun TradeMohammadApp(){
 
 @Composable
 private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->Unit,timeframe:String,onTimeframe:(String)->Unit,candles:List<Candle>,signal:Signal?,position:DemoPosition?,balance:Double,autoDemo:Boolean,onAuto:(Boolean)->Unit,risk:Float,marketFresh:Boolean,onOpen:()->Unit,onClose:()->Unit){
+    val positionMarket=position?.let{p->markets.firstOrNull{it.symbol==p.symbol}}
+    val positionQuoteRate=position?.let{quoteToUsdtRate(it.symbol,markets)}?:0.0
+    val floatingPnl=if(position!=null&&positionMarket!=null&&positionQuoteRate>0.0)
+        calculateDemoSettlement(position,positionMarket.price,position.feePercentAtOpen,position.slippagePercentAtOpen,positionQuoteRate).netPnlUsdt
+        else null
     Column(Modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).background(Panel).padding(7.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             markets.take(20).forEach{m->Surface(color=if(m.symbol==selected)Color(0xFF3B321B)else Panel2,shape=RoundedCornerShape(7.dp),modifier=Modifier.clickable{onSelect(m.symbol)}){
@@ -432,7 +437,18 @@ private fun ChartScreen(markets:List<Market>,selected:String,onSelect:(String)->
             }
             Card(Modifier.fillMaxWidth().padding(horizontal=10.dp),colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(11.dp)){
                 Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                    Column(Modifier.weight(1f)){Text("معامله خودکار دمو",color=White,fontWeight=FontWeight.Bold);Text(if(position==null)"بدون موقعیت باز" else position.symbol+" • "+position.side+" • ورود "+formatPrice(position.entry),color=Muted,fontSize=10.sp)}
+                    Column(Modifier.weight(1f)){
+                        Text("معامله خودکار دمو",color=White,fontWeight=FontWeight.Bold)
+                        Text(if(position==null)"بدون موقعیت باز" else position.symbol+" • "+position.side+" • ورود "+formatPrice(position.entry),color=Muted,fontSize=10.sp)
+                        if(position!=null){
+                            Text(
+                                if(floatingPnl==null)"قیمت یا نرخ تبدیل برای محاسبه سود شناور در دسترس نیست"
+                                else (if(marketFresh)"سود/زیان شناور تقریبی: " else "آخرین سود/زیان (داده قدیمی): ")+String.format(Locale.US,"%+.2f USDT",floatingPnl),
+                                color=if(floatingPnl==null)Muted else if(floatingPnl>=0.0)Green else Red,
+                                fontSize=10.sp
+                            )
+                        }
+                    }
                     if(position!=null)TextButton(onClick=onClose){Text("بستن معامله",color=Red,fontWeight=FontWeight.Bold)}
                     Switch(checked=autoDemo,onCheckedChange=onAuto,colors=SwitchDefaults.colors(checkedThumbColor=Gold,checkedTrackColor=Color(0xFF6C5518)))
                 }
