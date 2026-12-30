@@ -303,7 +303,9 @@ class MarketMonitorService : Service() {
             it.symbol.isNotBlank() && (it.side == "LONG" || it.side == "SHORT") &&
                 it.entry.isFinite() && it.stop.isFinite() && it.target.isFinite() &&
                 it.quantity.isFinite() && it.entry > 0.0 && it.stop > 0.0 &&
-                it.target > 0.0 && it.quantity > 0.0 && it.features.all { v -> v.isFinite() } &&
+                it.target > 0.0 && it.quantity > 0.0 && it.feePercentAtOpen.isFinite() &&
+                it.feePercentAtOpen in 0.0..1.0 && it.slippagePercentAtOpen.isFinite() &&
+                it.slippagePercentAtOpen in 0.0..0.5 && it.features.all { v -> v.isFinite() } &&
                 (if (it.side == "LONG") it.stop < it.entry && it.target > it.entry
                  else it.stop > it.entry && it.target < it.entry)
         }
