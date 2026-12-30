@@ -132,6 +132,15 @@ class TradingMathTest {
     }
 
     @Test
+    fun candlePagingCursorDoesNotSkipFormingCandle() {
+        val completed = Candle(60L, 10.0, 12.0, 9.0, 11.0, 100.0)
+        val forming = Candle(120L, 11.0, 13.0, 10.0, 12.0, 80.0)
+        assertEquals(120L, nextCompletedCandleCursor(60L, listOf(completed)))
+        assertEquals(60L, nextCompletedCandleCursor(60L, emptyList()))
+        assertEquals(180L, nextCompletedCandleCursor(60L, listOf(completed, forming)))
+    }
+
+    @Test
     fun websocketCandleUpdateReplacesOlderRestCopy() {
         val old = Candle(60L, 100.0, 105.0, 99.0, 102.0, 10.0)
         val updated = Candle(60L, 100.0, 108.0, 99.0, 107.0, 15.0)
