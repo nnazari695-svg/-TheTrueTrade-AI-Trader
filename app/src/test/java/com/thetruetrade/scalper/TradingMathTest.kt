@@ -188,6 +188,17 @@ class TradingMathTest {
     }
 
     @Test
+    fun candleValidationRejectsNonPositiveCloseAndMalformedOhlcOrVolume() {
+        val valid = Candle(60L, 10.0, 12.0, 9.0, 11.0, 100.0)
+        assertTrue(isValidCandle(valid))
+        assertEquals(false, isValidCandle(valid.copy(close = 0.0)))
+        assertEquals(false, isValidCandle(valid.copy(low = -1.0)))
+        assertEquals(false, isValidCandle(valid.copy(high = 8.0)))
+        assertEquals(false, isValidCandle(valid.copy(volume = Double.NaN)))
+        assertEquals(false, isValidCandle(valid.copy(volume = -1.0)))
+    }
+
+    @Test
     fun invalidConversionPreventsTradeSizing() {
         assertEquals(0.0, calculateDemoQuantity(1000.0, 1.0, 100.0, 90.0, 0.0), 0.0)
     }
