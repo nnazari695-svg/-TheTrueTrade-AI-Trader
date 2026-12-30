@@ -118,7 +118,7 @@ class MarketMonitorService : Service() {
                     val openedSecond = position.openedAtMillis / 1000L
                     nextCandleFrom = ((openedSecond + 59L) / 60L) * 60L
                 }
-                if (now - lastCandleFetch >= 60000L || latestCandles.isEmpty()) {
+                if (now - lastCandleFetch >= 60000L) {
                     val nowSecond = now / 1000L
                     // Nobitex UDF returns at most 500 bars per request. Page from the
                     // first full minute after entry so long-running positions don't lose
@@ -130,9 +130,11 @@ class MarketMonitorService : Service() {
                         if (historicalExitPrice == null) {
                             historicalExitPrice = resolveDemoExitPrice(position, null, false, completedPage)
                         }
-                        if (page.isNotEmpty()) {
-                            latestCandles = mergeCandles(latestCandles, page)
-                            nextCandleFrom = page.last().time + 60L
+                        if (completedPage.isNotEmpty()) {
+                            latestCandles = mergeCandles(latestCandles, completedPage)
+                            // Re-fetch the still-forming last bar on the next poll instead
+                            // of advancing past it and permanently missing its final OHLC.
+                            nextCandleFrom = nextCompletedCandleCursor(nextCandleFrom, completedPage)
                         }
                     }
                     lastCandleFetch = System.currentTimeMillis()
