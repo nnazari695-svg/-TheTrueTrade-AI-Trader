@@ -39,3 +39,20 @@ Reuse the existing FreqDroid mobile UI as the presentation layer; do not redesig
 - Added `.github/workflows/build-freqdroid-upstream.yml`. It downloads the official archive at CI time, uses JDK 21 and the upstream Gradle wrapper, builds `:app:assembleDebug`, verifies the APK, and uploads it as a separate artifact.
 - This is a reproducible upstream build-verification path, not yet a source import or a merged Trade Mohammad app. The existing app and workflow remain unchanged.
 - Next: run the upstream workflow; if it succeeds, use its build result as the baseline for branding and integration work. Freqtrade engine, Nobitex market-data adapter, AI strategy, and risk layer remain separate milestones.
+
+
+## Verified integration findings (2027-01-02)
+- The source-import workflow completed successfully: official FreqDroid source is now vendored under `vendor/freqdroid/`, and its standalone debug APK was built and uploaded.
+- The upstream app is not a small UI library. It is a Kotlin Multiplatform application with its own `:app`, `:domain`, `:shared`, `:feature:*`, and `:core:*` modules, its own Application class, dependency-injection graph, manifest services/receivers, and launcher Activity.
+- The upstream build currently targets AGP 9.5.3, Kotlin 2.5.0, Compose Multiplatform 1.13.0, and Gradle 9.9.4. The existing Trade Mohammad app currently targets AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.12.01, and Java 17. A direct module include without a coordinated build-system migration is not safe and is likely to fail or create plugin/resource conflicts.
+- FreqDroid's launcher Activity and Application class cannot simply be copied into the existing app: the Android manifest has a single application class and launcher entry, and both products currently define their own app-level startup/DI lifecycle.
+- FreqDroid is a client for a running Freqtrade REST API (2.20+), not the engine. Its demo bot is simulated. A real integration still needs an independently hosted Freqtrade service and a tested exchange/data bridge. The current Nobitex adapter is read-only and is not an order-execution connector.
+
+## Next engineering sequence
+1. Keep the current Trade Mohammad app build intact while preparing a dedicated integration branch build based on the upstream Gradle toolchain.
+2. Convert the upstream Android app module into an embeddable Android library and resolve manifest/Application/Activity ownership; retain its feature/core modules.
+3. Add Trade Mohammad as the single launcher/product shell and connect navigation to the embedded FreqDroid screens.
+4. Run a combined Android build and unit tests; fix dependency, resource, manifest, and package conflicts before producing any APK.
+5. Only after the combined APK passes, connect the FreqDroid client to a test Freqtrade API. Keep all trading dry-run/demo.
+
+Do not label the source import or the separate upstream APK as a merged app. The combined APK does not yet exist.
