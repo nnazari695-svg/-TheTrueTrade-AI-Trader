@@ -81,3 +81,29 @@ Do not perform a blind Gradle upgrade or change the upstream app plugin in place
 - The previously built Trade Mohammad APK remains a standalone demo-market app and does not contain FreqDroid.
 - The separately built upstream FreqDroid APK remains a standalone FreqDroid client and does not contain Trade Mohammad.
 - No combined APK is available until the app-shell and startup refactor passes CI.
+
+
+## Integration design decision — preserve FreqDroid as a second in-app Activity (2027-01-02)
+
+A safer first combined-app shape is now identified: retain Trade Mohammad as the only launcher and keep FreqDroid's existing Compose navigation in a separate, non-exported Activity inside the same APK. This avoids trying to transplant its navigation graph into the existing large TradeMohammadApp composable.
+
+Proposed flow:
+- Android launcher opens Trade Mohammad's existing MainActivity.
+- A clearly labeled in-app destination opens a new internal FreqDroid Activity (based on its existing FragmentActivity, needed by BiometricPrompt).
+- Both Activities share the same process, app storage sandbox, and one application lifecycle.
+- FreqDroid's app module becomes an Android library; its manifest launcher intent-filter is removed, while only the internal Activity and required services/receivers remain.
+- FreqDroidApp's onCreate work is extracted into an explicit FreqDroidInitializer. The host Application calls it once. The library must not declare or instantiate a second Application.
+- FreqDroid's Koin graph remains namespaced/owned by one startup path. Initialization must be idempotent to avoid duplicate global Koin starts.
+- Keep the first integration milestone limited to the dashboard/bot/trade/backtest modules and the remote/local/domain dependencies they require. Optional push-relay/FCM, analytics, widgets and desktop/web targets must be either deliberately included with their configuration or excluded from the first Android milestone; no accidental manifest merge.
+- Preserve Trade Mohammad's applicationId and signing identity. FreqDroid's app label/icon/launcher resources must not replace the host product identity.
+
+### Build gates before APK handoff
+1. Upstream standalone FreqDroid build passes unchanged.
+2. Existing Trade Mohammad unit tests and debug APK build pass unchanged.
+3. Converted FreqDroid library compiles with all required feature modules.
+4. Manifest merger has exactly one launcher Activity and one Application class; internal FreqDroid Activity is not exported.
+5. App launches into Trade Mohammad; navigation opens FreqDroid and back returns correctly.
+6. FreqDroid API settings accept a test Freqtrade REST endpoint; no real exchange keys/orders are enabled.
+7. Combined APK installs and launches on Android API 26+; smoke tests cover process restart and notification permission behavior.
+
+The combined app has not yet passed these gates. The design above is the chosen extraction path, not a claim that the conversion is already implemented.
