@@ -29,9 +29,9 @@ def _get(path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
 def _symbol_to_nobitex(symbol: str) -> str:
     value = symbol.upper().replace("/", "").replace("-", "")
     if value.endswith("IRT"):
-        return value[:-3] + "-rls"
+        return value[:-3].lower() + "-rls"
     if value.endswith("USDT"):
-        return value[:-4] + "-usdt"
+        return value[:-4].lower() + "-usdt"
     raise HTTPException(status_code=400, detail="Only IRT and USDT quote symbols are supported")
 
 
@@ -39,6 +39,14 @@ def _number(value: Any, default: float = 0.0) -> float:
     try:
         result = float(value)
         return result if result >= 0 and result < float("inf") else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _signed_number(value: Any, default: float = 0.0) -> float:
+    try:
+        result = float(value)
+        return result if abs(result) < float("inf") else default
     except (TypeError, ValueError):
         return default
 
@@ -68,7 +76,7 @@ def markets() -> dict[str, Any]:
             "symbol": parts[0].upper() + quote,
             "nobitex_symbol": raw_symbol,
             "last": price,
-            "change_24h": float(item.get("dayChange") or 0),
+            "change_24h": _signed_number(item.get("dayChange")),
             "quote_volume_24h": _number(item.get("volumeDst")),
             "timestamp": int(time.time()),
         })
