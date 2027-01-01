@@ -1,0 +1,70 @@
+{{ define "main" }}
+{{- /* /get/: the ways to get FreqDroid, two by two: Android and iPhone, then the web and desktop.
+       Copy in content/get/_index.md, links in hugo.toml's [params.stores]; the App Store card
+       links only once appStoreLive is true. */ -}}
+{{- $s := site.Params.stores -}}
+<section class="page-head get">
+  <div class="container">
+    <span class="kicker">Get the app</span>
+    <h1 class="section-title">{{ .Title }}</h1>
+    <p class="page-lead">{{ .Params.lead }}</p>
+    <div class="get-grid">
+      {{- with .Params.android }}
+      <article class="get-card">
+        <div class="get-icon">{{ partial "icon.html" "android" }}</div>
+        <h2>{{ .title }}</h2>
+        <p>{{ .text }}</p>
+        <ul class="ticks">{{ range .points }}<li>{{ . }}</li>{{ end }}</ul>
+        <div class="get-actions">
+          <a href="{{ $s.play }}" class="badge-play" title="Get it on Google Play" data-umami-event="play-store-click" data-umami-event-from="get">
+            <img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" width="216" height="84">
+          </a>
+        </div>
+      </article>
+      {{- end }}
+      {{- with .Params.iphone }}
+      <article class="get-card">
+        <div class="get-icon">{{ partial "icon.html" "apple" }}</div>
+        <h2>{{ .title }}{{ if not $s.appStoreLive }} <span class="soon">Coming soon</span>{{ end }}</h2>
+        <p>{{ .text }}</p>
+        <ul class="ticks">{{ range .points }}<li>{{ . }}</li>{{ end }}</ul>
+        <div class="get-actions">
+          {{- if $s.appStoreLive }}
+          <a href="{{ $s.appStore }}" class="badge-apple" title="Download on the App Store" data-umami-event="app-store-click" data-umami-event-from="get">
+            <img src="https://tools.applemarketingtools.com/api/badges/download-on-the-app-store/black/en-us" alt="Download on the App Store" width="150" height="50">
+          </a>
+          {{- else }}
+          <span class="badge-pending">{{ partial "icon.html" "apple" }}On its way to the App Store</span>
+          {{- end }}
+        </div>
+      </article>
+      {{- end }}
+      {{- with .Params.web }}
+      <article class="get-card get-card-featured">
+        <div class="get-icon">{{ partial "icon.html" "globe" }}</div>
+        <h2>{{ .title }}</h2>
+        <p>{{ .text }}</p>
+        <ul class="ticks">{{ range .points }}<li>{{ . }}</li>{{ end }}</ul>
+        <a class="link-arrow get-more" href="/web/">How to connect your bot or run it yourself →</a>
+        <div class="get-actions">
+          <a class="btn btn-primary" href="{{ $s.webApp }}" data-umami-event="web-app-open" data-umami-event-from="get">Open the web app</a>
+          <a class="btn btn-ghost" href="{{ $s.webZip }}" data-umami-event="web-app-download" data-umami-event-from="get">{{ partial "icon.html" "download" }}Download for Docker</a>
+        </div>
+      </article>
+      {{- end }}
+      {{- with .Params.desktop }}
+      <article class="get-card">
+        <div class="get-icon">{{ partial "icon.html" "desktop" }}</div>
+        <h2>{{ .title }}</h2>
+        <p>{{ .text }}</p>
+        <ul class="ticks">{{ range .points }}<li>{{ . }}</li>{{ end }}</ul>
+        <div class="get-actions">
+          <a class="btn btn-primary" href="{{ $s.desktop }}" data-umami-event="desktop-download" data-umami-event-from="get">{{ partial "icon.html" "download" }}Download for desktop</a>
+        </div>
+      </article>
+      {{- end }}
+    </div>
+    <p class="get-foot">Not sure? Try the <a href="{{ $s.webApp }}" data-umami-event="web-app-open" data-umami-event-from="get">web app</a> with the demo bot first: it needs no bot of your own and sends nothing anywhere. Changes are in <a href="/whats-new/">What's new</a>.</p>
+  </div>
+</section>
+{{ end }}

@@ -1,0 +1,1 @@
+Your self-hosted FreqTrade bots in your pocket: open trades, profit and charts across every bot, and force entries and exits when you need them. Open source, no tracking.

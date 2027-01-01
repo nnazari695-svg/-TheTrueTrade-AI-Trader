@@ -1,0 +1,9 @@
+• Tablets and web: chart and order form side by side.
+• Tablets and web: bot list beside the full bot workspace.
+• Tablets: a trade's chart shows on the workspace's chart.
+• Charts and Stats use the whole width.
+• The open trade, bot, pair or notification is marked.
+• Bot workspace: chart opens on the first position.
+• Chart: a limit order shows before it fills.
+• Web: the tab title shows the bot's name.
+• Web: no empty pane after back; back and forward follow the tabs.

@@ -1,0 +1,25 @@
+{{- $desc := site.Params.description }}{{ if site.Params.stores.appStoreLive }}{{ $desc = site.Params.descriptionLive }}{{ end -}}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }} — FreqDroid{{ end }}</title>
+<meta name="description" content="{{ with .Params.lead }}{{ . }}{{ else }}{{ $desc }}{{ end }}">
+<meta name="theme-color" content="#020617">
+
+<meta property="og:title" content="{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }} — FreqDroid{{ end }}">
+<meta property="og:description" content="{{ $desc }}">
+<meta property="og:image" content="{{ .Site.Params.ogImage | absURL }}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{ .Permalink }}">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="/icon/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/icon/favicon.png">
+
+<!-- Cookieless page counts (self-hosted Umami). Play badge clicks are the play-store-click event. -->
+<script defer src="https://umami.codeskraps.com/script.js" data-website-id="1303cb11-bf2d-4eaf-9870-e304398def79"></script>
+
+{{- $css := resources.Get "css/site.css" | minify | fingerprint }}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">

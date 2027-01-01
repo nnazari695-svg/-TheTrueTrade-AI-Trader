@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "402826496476",
+    "project_id": "freqdroid-11616",
+    "storage_bucket": "freqdroid-11616.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:402826496476:android:fabc0a896cbc65b18c6719",
+        "android_client_info": {
+          "package_name": "com.codeskraps.freqdroid"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD6Ma24TK51owCuAnW5z9Gp7pKOIYrhITA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:402826496476:android:8a5e78b56d19a9b48c6719",
+        "android_client_info": {
+          "package_name": "com.codeskraps.freqdroid.debug"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD6Ma24TK51owCuAnW5z9Gp7pKOIYrhITA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

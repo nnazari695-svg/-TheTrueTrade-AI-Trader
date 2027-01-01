@@ -1,0 +1,50 @@
+FreqDroid is a mobile client for self-hosted FreqTrade trading bots. Connect to one or more of your bots to monitor open trades, review history, track performance and act on your trades, from your iPhone or iPad.
+
+FreqDroid does not run a bot, connect to an exchange or hold any funds. It talks only to the FreqTrade bots you run yourself, through their REST API.
+
+KEY FEATURES
+
+◆ Bots, Pairs and Stats
+A bottom bar with three tabs. Bots: totals per stake currency and a card per bot. Pairs: every bot's pairs in one searchable list, with live price and open profit. Stats: summary, balance, profit, equity, distribution, timing, trades log and performance, for all bots or one, over any period, with streaks and exit efficiency.
+
+◆ One Screen per Bot
+Everything about a bot in one place: balance and unrealised profit, equity, cumulative profit and balance charts, Positions, Orders, Fills, Closed trades and Pairs (sort and filter them), its controls and logs, and a warning when a running bot stops processing. With FreqTrade's websocket on, trades and bot state update live while the app is open.
+
+◆ Trading Control
+Force entries and exits (market or limit, full or partial), cancel a stuck open order, reload or delete trades, start / stop the bot, reload its config, and manage the blacklist and pair locks. Bot controls and trade-detail actions ask for confirmation first.
+
+◆ Charts
+Candlestick charts that refresh on their own, six chart types including Heikin-Ashi, a log scale, your entries, exits and open orders drawn where they filled, and your strategy's entry and exit signals. Add your strategy's indicators on the main chart or a subplot, style each line, and save sets as templates, kept per bot.
+
+◆ Made for iPad
+Lists with what they open beside them, and a bot workspace with the summary, chart and trades at once, as on FreqUI's Trade page. On the iPhone Duo too, when you open it.
+
+◆ Home-Screen Widgets
+Open profit, today's profit and balance of one bot or all of them, with a profit chart and your open trades in the larger sizes.
+
+◆ Notifications
+Trade alerts from your own ntfy server, fetched in the background, or instantly through the FreqDroid push relay, encrypted so only your device can read them. Supports FreqTrade's liquidation warnings, and the list filters by event type.
+
+◆ Secure by Design
+Bot passwords are kept encrypted in the iOS Keychain, the app signs in with FreqTrade's session tokens instead of sending your password on every request, and it warns you when a bot uses unencrypted http over the internet.
+
+◆ Theme Customisation
+Light, dark or system theme, your accent colour from a full HSL colour picker, a colour for each bot, and times in your time zone or UTC.
+
+◆ Offline-Ready
+Trade history and bot configuration are cached on your device. Browse your data even when your bot is offline.
+
+PRIVACY FIRST
+
+FreqDroid has no accounts or advertising, and its developers never see your trading data. Anonymous usage stats (which you can turn off in Settings) and crash reports go to the developer's own servers and never include your bots, logins or trades. The app talks to your own bots, and to your ntfy server or the push relay if you turn notifications on.
+
+REQUIREMENTS
+
+You need at least one running FreqTrade instance with its REST API enabled. To look around first, tap "Try the demo bot" on the Add Bot screen: a simulated bot inside the app, with made-up trades. Some features need a recent FreqTrade (wallet history needs 2026.4 or later); the app adapts to your bot's version.
+
+OPEN SOURCE
+
+FreqDroid is open source under the MIT License. It also runs in your browser: https://freqdroid.com/web/
+
+Source code: https://codeskraps.com/projects/freqdroid/
+Website: https://freqdroid.com

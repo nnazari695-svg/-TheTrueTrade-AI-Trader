@@ -1,0 +1,7 @@
+Backtesting comes to FreqDroid.
+
+• New Backtest tab: add a FreqTrade server in webserver mode, download candles, run backtests and open them with your bots' stats and charts.
+• See a backtest's trades on the chart, compare up to four, or backtest a bot and see which of its trades match.
+• Charts of pairs with an open trade follow the current price between candles.
+• Deleting a bot in Settings asks you to confirm first.
+• Demo bot: Best pair is the one that made the most money.

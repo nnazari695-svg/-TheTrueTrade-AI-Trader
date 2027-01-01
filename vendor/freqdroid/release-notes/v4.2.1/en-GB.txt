@@ -1,0 +1,3 @@
+• Notifications: a filter button hides the types you don't want in the list, such as entries or strategy messages. It appears once your push relay webhook sends "type": "{type}" (see freqdroid.com/notifications).
+• Fixes: a bot turned back on shows its closed trades right away.
+• Fixes: tapping a second tab chip quickly on the Bot screen or in Stats now switches to it.

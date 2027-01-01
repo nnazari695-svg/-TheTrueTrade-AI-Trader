@@ -1,0 +1,105 @@
+{{ define "main" }}
+{{- /* /desktop/: the desktop app. A sidebar with the systems and this page's sections, a download
+       card per system, then the guide in content/desktop/_index.md. The files are Conveyor's, served
+       from /var/www/freqdroid-desktop beside this page (website/nginx/freqdroid.com.conf); their
+       names carry the version, which the script below reads from /desktop/metadata.properties,
+       starting from the newest release-notes folder. Switches: [params.desktop] in hugo.toml. */ -}}
+{{- $d := site.Params.desktop -}}
+{{- $version := partial "desktop-version.html" . -}}
+{{- $store := printf "https://apps.microsoft.com/detail/%s" $d.storeId -}}
+{{- $sections := slice -}}
+{{- range .Fragments.Headings -}}
+  {{- range .Headings -}}
+    {{- if eq .Level 2 }}{{ $sections = $sections | append . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+<div class="container docs desktop-page">
+  <aside class="docs-nav" aria-label="On this page">
+    <p class="docs-nav-title">Desktop app</p>
+    <ul class="docs-guides section-nav">
+      <li><a href="#download" class="active">Download</a></li>
+      {{- range $sections }}
+      <li><a href="#{{ .ID }}">{{ .Title | safeHTML }}</a></li>
+      {{- end }}
+    </ul>
+    <div class="docs-toc">
+      <p class="docs-nav-title">Links</p>
+      <ul>
+        {{- if $d.storeLive }}
+        <li><a href="{{ $store }}" target="_blank" rel="noopener" data-umami-event="desktop-download" data-umami-event-from="desktop-sidebar">Microsoft Store</a></li>
+        {{- end }}
+        <li><a href="/whats-new/">What's new</a></li>
+        <li><a href="/app/" data-umami-event="web-app-open" data-umami-event-from="desktop">The web app</a></li>
+        <li><a href="/privacy/#the-desktop-app">Privacy</a></li>
+        <li><a href="https://codeskraps.com/projects/freqdroid/">Source code</a></li>
+      </ul>
+    </div>
+  </aside>
+  <article class="prose docs-body">
+    <h1>{{ .Title }}</h1>
+    <p class="lead">{{ .Params.lead }}</p>
+
+    <h2 id="download">Download</h2>
+    <div class="desktop-grid">
+      <article class="get-card" data-os="win">
+        <div class="get-icon">{{ partial "icon.html" "windows" }}</div>
+        <h3>Windows{{ if not $d.storeLive }} <span class="soon">Store soon</span>{{ end }}</h3>
+        <p>Windows 10 or 11 on x64.</p>
+        <div class="get-actions">
+          {{- if $d.storeLive }}
+          <a class="btn btn-primary" href="{{ $store }}" target="_blank" rel="noopener" data-umami-event="desktop-download" data-umami-event-from="desktop-windows-store">{{ partial "icon.html" "windows" }}Get it from the Microsoft Store</a>
+          {{- else }}
+          <span class="badge-pending">{{ partial "icon.html" "windows" }}On its way to the Microsoft Store</span>
+          {{- end }}
+          <a class="btn btn-ghost" data-file="freqdroid-{v}-windows-amd64.zip" href="freqdroid-{{ $version }}-windows-amd64.zip" download data-umami-event="desktop-download" data-umami-event-from="desktop-windows-zip">{{ partial "icon.html" "download" }}Portable .zip</a>
+        </div>
+      </article>
+      <article class="get-card" data-os="mac">
+        <div class="get-icon">{{ partial "icon.html" "apple" }}</div>
+        <h3>macOS{{ if not $d.macLive }} <span class="soon">Coming soon</span>{{ end }}</h3>
+        <p>macOS 11 or newer, on Apple silicon or Intel.</p>
+        <div class="get-actions">
+          {{- if $d.macLive }}
+          <a class="btn btn-primary" data-file="freqdroid-{v}-mac-aarch64.zip" href="freqdroid-{{ $version }}-mac-aarch64.zip" data-umami-event="desktop-download" data-umami-event-from="desktop-mac-arm">{{ partial "icon.html" "download" }}Apple silicon</a>
+          <a class="btn btn-ghost" data-file="freqdroid-{v}-mac-amd64.zip" href="freqdroid-{{ $version }}-mac-amd64.zip" data-umami-event="desktop-download" data-umami-event-from="desktop-mac-intel">{{ partial "icon.html" "download" }}Intel</a>
+          {{- else }}
+          <span class="badge-pending">{{ partial "icon.html" "apple" }}Apple is still checking it</span>
+          <a class="btn btn-ghost" href="/app/" data-umami-event="web-app-open" data-umami-event-from="desktop-mac">{{ partial "icon.html" "globe" }}Use the web app meanwhile</a>
+          {{- end }}
+        </div>
+      </article>
+      <article class="get-card" data-os="linux">
+        <div class="get-icon">{{ partial "icon.html" "linux" }}</div>
+        <h3>Linux</h3>
+        <p>x64 with glibc: Debian, Ubuntu and the like, or any distribution with the tarball.</p>
+        <div class="get-actions">
+          <a class="btn btn-primary" data-file="debian/carles-sentis-freqdroid_{v}_amd64.deb" href="debian/carles-sentis-freqdroid_{{ $version }}_amd64.deb" download data-umami-event="desktop-download" data-umami-event-from="desktop-linux-deb">{{ partial "icon.html" "download" }}.deb</a>
+          <a class="btn btn-ghost" data-file="freqdroid-{v}-linux-amd64.tar.gz" href="freqdroid-{{ $version }}-linux-amd64.tar.gz" download data-umami-event="desktop-download" data-umami-event-from="desktop-linux-tar">{{ partial "icon.html" "download" }}.tar.gz</a>
+        </div>
+      </article>
+    </div>
+    <p class="desktop-version">Version <span data-version>{{ $version }}</span> · <a href="/whats-new/">What's new</a> · Free and open source, <a href="https://codeskraps.com/projects/freqdroid/">MIT licence</a></p>
+
+    {{ .Content }}
+  </article>
+</div>
+<script>
+// The files carry their version in their names: take it from what's deployed, and put the
+// visitor's own system first.
+(function () {
+  var grid = document.querySelector('.desktop-grid');
+  var ua = navigator.userAgent, os = /Windows/.test(ua) ? 'win' : /Mac OS X|Macintosh/.test(ua) ? 'mac' : /Linux|X11/.test(ua) && !/Android/.test(ua) ? 'linux' : '';
+  var mine = os && grid.querySelector('[data-os="' + os + '"]');
+  if (mine) { mine.classList.add('get-card-featured'); grid.prepend(mine); }
+  fetch('/desktop/metadata.properties', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+    var m = /^app\.version=(.+)$/m.exec(t);
+    if (!m) return;
+    var v = m[1].trim();
+    document.querySelectorAll('[data-file]').forEach(function (a) { a.setAttribute('href', a.dataset.file.replace('{v}', v)); });
+    document.querySelectorAll('[data-version]').forEach(function (e) { e.textContent = v; });
+    document.querySelectorAll('[data-version-code]').forEach(function (e) { e.textContent = e.dataset.versionCode.replace(/\{v\}/g, v); });
+  }).catch(function () {});
+})();
+</script>
+{{ partial "section-nav-script.html" . }}
+{{ end }}

@@ -1,0 +1,6 @@
+• iPad: chart and order form side by side.
+• iPad: the order form opens beside the bot workspace.
+• iPad: the open trade, bot, pair or notification is marked in its list.
+• iPad: a trade's chart shows on the bot workspace's chart.
+• Bot workspace: chart opens on the first position.
+• Chart: a limit order shows before it fills.

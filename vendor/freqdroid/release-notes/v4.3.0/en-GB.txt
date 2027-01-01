@@ -1,0 +1,7 @@
+• Bot screen: "At stoploss" totals open trades if every stoploss hits.
+• "vs Hold": your bot against holding BTC on Equity and Summary.
+• Chart: strategy entry/exit signals; trades in blue, as in FreqUI.
+• Stats: Timing page; tap a Performance row for stats; Profit % as in FreqTrade.
+• Summary: streaks, fees, exit efficiency, drawdown days, bot state.
+• Pairs: whitelist order; distance to fill for waiting orders.
+• Fixes: "Running with" stake; chart orders where they filled.

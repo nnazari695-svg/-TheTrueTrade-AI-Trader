@@ -1,0 +1,3 @@
+• Tablets and web: Bots and Pairs always show the list with a bot or chart beside it, starting with the first.
+• Tablets and web: Stats shows everything at once in a grid. Tap a card to see it full size.
+• Web: a bot that was offline for a moment updates again by itself, without reloading the page.

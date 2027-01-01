@@ -1,0 +1,89 @@
+{{- /* Every section is front matter (content/features/_index.md): `layout` picks how its shots show. */ -}}
+{{- $live := site.Params.stores.appStoreLive -}}
+<section class="page-head">
+  <div class="container">
+    <h1 class="section-title">{{ .Title }}</h1>
+    <p class="page-lead">{{ .Params.lead }}</p>
+  </div>
+</section>
+
+{{ partial "chip-nav.html" .Params.sections }}
+
+{{ range .Params.sections }}
+<section class="tour{{ if .band }} tour-band{{ end }}" id="{{ .id }}" data-chip-section>
+  <div class="container">
+    {{- if eq .layout "split" }}
+    <div class="tour-split">
+      <div class="tour-duo">
+        {{- range .shots }}
+        <div class="phone"><img src="{{ .image }}" alt="{{ .alt }}" width="720" height="1560" loading="lazy"></div>
+        {{- end }}
+      </div>
+      <div class="tour-text">
+        <span class="kicker">{{ .kicker }}</span>
+        <h2>{{ .title }}</h2>
+        <p>{{ .text }}</p>
+        <ul class="ticks">
+          {{- range .points }}
+          <li>{{ . }}</li>
+          {{- end }}
+        </ul>
+      </div>
+    </div>
+    {{- else }}
+    <div class="section-head">
+      <span class="kicker">{{ .kicker }}</span>
+      <h2>{{ .title }}</h2>
+      <p>{{ .text }}</p>
+    </div>
+    {{- if eq .layout "row" }}
+    <div class="tour-row tour-row-{{ len .shots }}">
+      {{- range .shots }}
+      <figure>
+        <div class="phone"><img src="{{ .image }}" alt="{{ .alt }}" width="720" height="1560" loading="lazy"></div>
+        <figcaption><h3>{{ .title }}{{ if and .soon (not $live) }} <span class="soon">Soon</span>{{ end }}</h3><p>{{ .caption }}</p></figcaption>
+      </figure>
+      {{- end }}
+    </div>
+    {{- else }}
+    <div class="web-stage">{{ partial "browser.html" (dict "image" .browser.image "alt" .browser.alt "url" "freqdroid.com/app") }}</div>
+    {{- with .tablets }}
+    <div class="tour-tablets">
+      {{- range . }}
+      <figure>
+        <div class="tablet"><img src="{{ .image }}" alt="{{ .alt }}" width="{{ .width }}" height="{{ .height }}" loading="lazy"></div>
+        <figcaption>{{ .caption }}{{ if and .soon (not $live) }} <span class="soon">Soon</span>{{ end }}</figcaption>
+      </figure>
+      {{- end }}
+    </div>
+    {{- end }}
+    <p class="more-features"><a class="link-arrow" href="{{ .link }}">{{ .linkText }} →</a></p>
+    {{- end }}
+    {{- end }}
+  </div>
+</section>
+{{ end }}
+
+{{ with .Params.more }}
+<section class="tour">
+  <div class="container">
+    <div class="section-head"><h2>{{ .title }}</h2></div>
+    <div class="features-grid">
+      {{- range .items }}
+      <div class="feature-card">
+        <span class="wide-icon">{{ partial "icon.html" .icon }}</span>
+        <h3>{{ .title }}</h3>
+        <p>{{ .text }}</p>
+        {{- if .link }}
+        <a class="link-arrow" href="{{ .link }}">{{ .linkText }} →</a>
+        {{- end }}
+      </div>
+      {{- end }}
+    </div>
+    <p class="more-features"><a class="btn btn-ghost" href="/screenshots/">See every screenshot</a></p>
+  </div>
+</section>
+{{ end }}
+
+{{ partial "cta.html" site.Home }}
+{{ partial "chip-nav-script.html" . }}

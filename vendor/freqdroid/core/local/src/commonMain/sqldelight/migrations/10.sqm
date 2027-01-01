@@ -1,0 +1,10 @@
+-- Trades keep their fees and futures funding, which the Stats Summary totals.
+ALTER TABLE tradeEntity ADD COLUMN fee_open_cost REAL;
+ALTER TABLE tradeEntity ADD COLUMN fee_open_currency TEXT;
+ALTER TABLE tradeEntity ADD COLUMN fee_close_cost REAL;
+ALTER TABLE tradeEntity ADD COLUMN fee_close_currency TEXT;
+ALTER TABLE tradeEntity ADD COLUMN funding_fees REAL;
+
+-- Cached closed trades have no fees yet: drop them so the next sync fetches them again with
+-- their fees (a bot with no closed trades gets a full fetch). Open ones refresh from /status.
+DELETE FROM tradeEntity WHERE is_open = 0;

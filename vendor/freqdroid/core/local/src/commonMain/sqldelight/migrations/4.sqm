@@ -1,0 +1,13 @@
+CREATE TABLE notificationEntity (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    ntfy_id TEXT NOT NULL,
+    bot_name TEXT NOT NULL,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    priority INTEGER NOT NULL DEFAULT 3,
+    received_at INTEGER NOT NULL,
+    is_read INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE UNIQUE INDEX idx_notification_ntfy_id ON notificationEntity(ntfy_id);

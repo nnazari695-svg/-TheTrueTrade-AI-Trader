@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  FreqDroid's privacy manifest. Keep it in step with PRIVACY.md, website/content/privacy/_index.md
+  and the App Store privacy label (CLAUDE.md → Privacy), in the same commit as any change to what
+  the app sends.
+
+  Collected data, as in Public Pool's manifest and the App Store answers in docs/app-store.md: Umami
+  estimates an approximate location from the IP address and counts screens and events (analytics,
+  only with Settings → Privacy → Usage stats on); crash reports go to GlitchTip (analytics, as on
+  Play). Both on the developer's own servers. Nothing is linked to a person, no tracking. The user's
+  bots and ntfy server are the user's own, so they aren't collection. With Push delivery the APNs
+  push token (Device ID) goes to the developer's push relay (push.freqdroid.com), which keeps it
+  with the registration to deliver notifications (app functionality, not linked, no tracking);
+  webhooks pass through it sealed to the device's key and aren't stored. The NotificationService
+  extension uses no required-reason APIs (Keychain, FileManager writes into the app group, CryptoKit).
+
+  Required-reason APIs: found by scanning a Release build of the app binary (2026-11-12, nm -u and
+  strings): stat/fstat (SQLite and okio on the app's own files: file timestamps, C617.1) and
+  NSUserDefaults, both standardUserDefaults (app settings, CA92.1) and initWithSuiteName on the app
+  group shared with the widget (1C8F.1). Rescanned 2026-11-13 with UmamiLib and sentry-cocoa:
+  NSProcessInfo.systemUptime now appears too (timing in the Kotlin libraries: system boot time,
+  35F9.1, as Public Pool declares it). No disk space or keyboard APIs. Sentry.framework ships its
+  own manifest. Rescan when a library changes.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeCoarseLocation</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeProductInteraction</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeCrashData</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeDeviceID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+				<string>1C8F.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

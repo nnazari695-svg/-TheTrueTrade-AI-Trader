@@ -1,0 +1,22 @@
+{{- /* The home page's few questions: those marked home: true in content/faq/_index.md. */ -}}
+{{- with site.GetPage "/faq" }}
+<section id="faq">
+  <div class="container">
+    <div class="section-head">
+      <span class="kicker">FAQ</span>
+      <h2>{{ .Title }}</h2>
+    </div>
+    <div class="faq">
+      {{- range .Params.groups }}
+      {{- range where .questions "home" true }}
+      <details>
+        <summary>{{ .q }}</summary>
+        <div class="answer">{{ if and site.Params.stores.appStoreLive .aLive }}{{ .aLive | safeHTML }}{{ else }}{{ .a | safeHTML }}{{ end }}</div>
+      </details>
+      {{- end }}
+      {{- end }}
+    </div>
+    <p class="faq-foot"><a class="link-arrow" href="/faq/">All questions →</a></p>
+  </div>
+</section>
+{{- end }}

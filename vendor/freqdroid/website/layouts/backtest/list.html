@@ -1,0 +1,117 @@
+{{ define "main" }}
+{{- /* Every section is front matter (content/backtest/_index.md): `layout` picks how it's shown. */ -}}
+{{- with .Params.hero }}
+<section class="bt-hero">
+  <div class="container">
+    <span class="kicker">{{ .kicker }}</span>
+    <h1>{{ .title }} <span class="accent">{{ .titleAccent }}</span></h1>
+    <p class="page-lead">{{ $.Params.lead }}</p>
+    <div class="bt-actions">
+      <a class="btn btn-primary" href="/get/">Get the app</a>
+      <a class="btn btn-ghost" href="#{{ $.Params.setup.id }}">Set it up</a>
+    </div>
+    <div class="bt-hero-shots">
+      {{ partial "browser.html" (dict "image" .image "alt" .alt "url" "freqdroid.com/app" "priority" true) }}
+      <div class="phone"><img src="{{ .phone }}" alt="{{ .phoneAlt }}" width="720" height="1560"></div>
+    </div>
+  </div>
+</section>
+{{- end }}
+
+{{ partial "chip-nav.html" (.Params.sections | append .Params.setup) }}
+
+{{ range .Params.sections }}
+<section class="tour{{ if .band }} tour-band{{ end }}" id="{{ .id }}" data-chip-section>
+  <div class="container">
+    {{- if eq .layout "split" }}
+    <div class="bt-split">
+      <div>
+        <span class="kicker">{{ .kicker }}</span>
+        <h2>{{ .title }}</h2>
+        <p class="bt-text">{{ .text }}</p>
+        <ul class="ticks">
+          {{- range .points }}
+          <li>{{ . }}</li>
+          {{- end }}
+        </ul>
+      </div>
+      <div class="pane"><img src="{{ .image }}" alt="{{ .alt }}" width="1200" height="1122" loading="lazy"></div>
+    </div>
+    {{- else }}
+    <div class="section-head">
+      <span class="kicker">{{ .kicker }}</span>
+      <h2>{{ .title }}</h2>
+      <p>{{ .text }}</p>
+    </div>
+    {{- if eq .layout "phones" }}
+    <div class="tour-row tour-row-{{ len .shots }}">
+      {{- range .shots }}
+      <figure>
+        <div class="phone"><img src="{{ .image }}" alt="{{ .alt }}" width="720" height="1560" loading="lazy"></div>
+        <figcaption><h3>{{ .title }}</h3><p>{{ .caption }}</p></figcaption>
+      </figure>
+      {{- end }}
+    </div>
+    {{- else }}
+    <div class="bt-stage{{ if .whole }} bt-stage-whole{{ end }}">{{ partial "browser.html" (dict "image" .image "alt" .alt "url" "freqdroid.com/app") }}</div>
+    {{- if eq .layout "versus" }}
+    <div class="bt-split bt-split-flip">
+      <div>
+        <h3 class="bt-subtitle">{{ .paneTitle }}</h3>
+        <p class="bt-text">{{ .paneText }}</p>
+        <ul class="ticks">
+          {{- range .points }}
+          <li>{{ . }}</li>
+          {{- end }}
+        </ul>
+      </div>
+      <div class="pane"><img src="{{ .pane }}" alt="{{ .paneAlt }}" width="1200" height="1122" loading="lazy"></div>
+    </div>
+    {{- else if .points }}
+    <div class="bt-points">
+      {{- range .points }}
+      <div>
+        <span class="wide-icon">{{ partial "icon.html" .icon }}</span>
+        <h3>{{ .title }}</h3>
+        <p>{{ .text }}</p>
+      </div>
+      {{- end }}
+    </div>
+    {{- end }}
+    {{- end }}
+    {{- end }}
+  </div>
+</section>
+{{ end }}
+
+{{ with .Params.setup }}
+<section class="tour tour-band" id="{{ .id }}" data-chip-section>
+  <div class="container">
+    <div class="section-head">
+      <span class="kicker">{{ .kicker }}</span>
+      <h2>{{ .title }}</h2>
+      <p>{{ .text }}</p>
+    </div>
+    <div class="steps">
+      {{- range .steps }}
+      <div class="step">
+        <h3>{{ .title }}</h3>
+        <p>{{ .text | safeHTML }}</p>
+        {{- with .code }}
+        <pre class="step-code"><code>{{ . }}</code></pre>
+        {{- end }}
+      </div>
+      {{- end }}
+    </div>
+    <ul class="bt-notes">
+      {{- range .notes }}
+      <li>{{ . | safeHTML }}</li>
+      {{- end }}
+    </ul>
+  </div>
+</section>
+{{ end }}
+
+{{ partial "cta.html" site.Home }}
+{{ partial "chip-nav-script.html" . }}
+{{ end }}

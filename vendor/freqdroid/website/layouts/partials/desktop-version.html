@@ -1,0 +1,11 @@
+{{- /* The newest version with release notes (release-notes/v<version>/): what the desktop page's
+       file names start from before it reads the deployed one from /desktop/metadata.properties. */ -}}
+{{- $version := "" -}}
+{{- $newest := 0 -}}
+{{- range resources.Match "release-notes/v*/en-GB.txt" -}}
+  {{- $v := replaceRE `^/?release-notes/v([0-9.]+)/en-GB\.txt$` "$1" .Name -}}
+  {{- $p := split $v "." -}}
+  {{- $key := add (mul (int (index $p 0)) 1000000) (add (mul (int (index $p 1)) 1000) (int (index $p 2))) -}}
+  {{- if gt $key $newest }}{{ $newest = $key }}{{ $version = $v }}{{ end -}}
+{{- end -}}
+{{- return $version -}}

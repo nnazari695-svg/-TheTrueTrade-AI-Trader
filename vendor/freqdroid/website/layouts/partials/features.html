@@ -1,0 +1,27 @@
+<section id="features" class="features">
+  <div class="container">
+    <div class="section-head">
+      <span class="kicker">Features</span>
+      <h2>Everything your bots are doing, in one app</h2>
+      <p>What FreqUI shows on a desktop, made for a phone: every bot together, or one at a time.</p>
+    </div>
+    {{- range .Params.features }}
+    <article class="feature" id="{{ .id }}">
+      <div class="feature-media">
+        <div class="phone"><img src="{{ .image }}" alt="{{ .alt }}" width="720" height="1560" loading="lazy"></div>
+      </div>
+      <div>
+        <span class="kicker">{{ .kicker }}</span>
+        <h2>{{ .title }}</h2>
+        <p>{{ .text }}</p>
+        <ul class="ticks">
+          {{- range .points }}
+          <li>{{ . }}</li>
+          {{- end }}
+        </ul>
+      </div>
+    </article>
+    {{- end }}
+    <p class="more-features"><a class="btn btn-ghost" href="/features/">See all features</a> <a class="btn btn-ghost" href="/screenshots/">Screenshots</a></p>
+  </div>
+</section>

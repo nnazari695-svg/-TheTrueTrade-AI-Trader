@@ -1,0 +1,76 @@
+{{- /* One section per device (content/screenshots/_index.md). A shot is a link to its image, opened
+       in a <dialog> when there's JavaScript. */ -}}
+{{- $live := site.Params.stores.appStoreLive -}}
+<section class="page-head">
+  <div class="container">
+    <h1 class="section-title">{{ .Title }}</h1>
+    <p class="page-lead">{{ .Params.lead }}</p>
+  </div>
+</section>
+
+{{ partial "chip-nav.html" .Params.groups }}
+
+{{ range $g := .Params.groups }}
+<section class="shots" id="{{ .id }}" data-chip-section>
+  <div class="container">
+    <h2 class="gallery-title">{{ .title }}{{ if and .soon (not $live) }} <span class="soon">Coming soon</span>{{ end }}</h2>
+    {{- with .note }}
+    <p class="gallery-note">{{ . | markdownify }}</p>
+    {{- end }}
+    <div class="gallery gallery-{{ .frame }}">
+      {{- range .shots }}
+      {{- $src := .file }}{{ if not (hasPrefix .file "/") }}{{ $src = printf "/images/%s" .file }}{{ end }}
+      <figure>
+        <a class="shot" href="{{ $src }}" data-caption="{{ $g.title }}: {{ .caption }}">
+          {{- if eq $g.frame "browser" }}
+          {{ partial "browser.html" (dict "image" $src "alt" (printf "%s, in a browser" .caption) "url" "freqdroid.com/app") }}
+          {{- else }}
+          <div class="{{ $g.frame }}"><img src="{{ $src }}" alt="{{ .caption }}, on {{ $g.title }}" width="{{ $g.width }}" height="{{ $g.height }}" loading="lazy"></div>
+          {{- end }}
+        </a>
+        <figcaption>{{ .caption }}</figcaption>
+      </figure>
+      {{- end }}
+    </div>
+  </div>
+</section>
+{{ end }}
+
+<dialog class="lightbox" aria-label="Screenshot">
+  <button type="button" class="lightbox-close" data-close aria-label="Close">×</button>
+  <button type="button" class="lightbox-prev" data-step="-1" aria-label="Previous">‹</button>
+  <figure><img alt=""><figcaption></figcaption></figure>
+  <button type="button" class="lightbox-next" data-step="1" aria-label="Next">›</button>
+</dialog>
+<script>
+  (function () {
+    var box = document.querySelector('.lightbox');
+    if (!box || !box.showModal) return;
+    var shots = Array.prototype.slice.call(document.querySelectorAll('a.shot'));
+    var img = box.querySelector('img'), text = box.querySelector('figcaption'), at = 0;
+    function show(i) {
+      at = (i + shots.length) % shots.length;
+      img.src = shots[at].href;
+      img.alt = shots[at].querySelector('img').alt;
+      text.textContent = shots[at].dataset.caption;
+    }
+    shots.forEach(function (a, i) {
+      a.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault(); show(i); box.showModal();
+      });
+    });
+    box.addEventListener('click', function (e) {
+      var step = e.target.dataset.step;
+      if (step) show(at + Number(step));
+      else if (e.target !== img) box.close();
+    });
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') show(at - 1);
+      if (e.key === 'ArrowRight') show(at + 1);
+    });
+  })();
+</script>
+
+{{ partial "cta.html" site.Home }}
+{{ partial "chip-nav-script.html" . }}

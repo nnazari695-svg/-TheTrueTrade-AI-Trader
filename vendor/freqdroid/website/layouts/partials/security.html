@@ -1,0 +1,19 @@
+{{- with .Params.security }}
+<section class="security" id="security">
+  <div class="container">
+    <div class="section-head">
+      <span class="kicker">Security</span>
+      <h2>{{ .title }}</h2>
+    </div>
+    <div class="security-grid">
+      {{- range .points }}
+      <div class="security-item">
+        <h3>{{ .title }}</h3>
+        <p>{{ .text }}</p>
+      </div>
+      {{- end }}
+    </div>
+    <p class="more"><a class="link-arrow" href="/privacy/">What the app sends, and where →</a></p>
+  </div>
+</section>
+{{- end }}

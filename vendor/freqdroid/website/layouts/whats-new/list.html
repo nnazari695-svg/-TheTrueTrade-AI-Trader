@@ -1,0 +1,90 @@
+{{ define "main" }}
+{{- /*
+  One entry per release-notes/v<version>/en-GB.txt (what Play shows as "What's new"), newest
+  first, dated from CHANGELOG.md's "## [<version>] - <date>" headings. Versions before
+  .Params.from are left out. The unreleased folder isn't a version, so it never shows.
+*/ -}}
+{{- $changelog := (resources.Get "changelog/CHANGELOG.md").Content -}}
+{{- $from := split .Params.from "." -}}
+{{- $fromKey := add (mul (int (index $from 0)) 1000000) (add (mul (int (index $from 1)) 1000) (int (index $from 2))) -}}
+{{- $releases := slice -}}
+{{- range resources.Match "release-notes/v*/en-GB.txt" -}}
+  {{- $version := replaceRE `^/?release-notes/v([0-9.]+)/en-GB\.txt$` "$1" .Name -}}
+  {{- $parts := split $version "." -}}
+  {{- $key := add (mul (int (index $parts 0)) 1000000) (add (mul (int (index $parts 1)) 1000) (int (index $parts 2))) -}}
+  {{- if ge $key $fromKey -}}
+    {{- $date := "" -}}
+    {{- with findRESubmatch (printf `## \[%s\] - (\d{4}-\d{2}-\d{2})` (replace $version "." `\.`)) $changelog 1 -}}
+      {{- $date = index (index . 0) 1 -}}
+    {{- end -}}
+    {{- $releases = $releases | append (dict "version" $version "key" $key "date" $date "text" .Content) -}}
+  {{- end -}}
+{{- end -}}
+{{- $releases = sort $releases "key" "desc" -}}
+<div class="container docs">
+  <aside class="docs-nav" aria-label="Versions">
+    <p class="docs-nav-title">Versions</p>
+    <ul class="docs-guides release-nav">
+      {{- range $i, $r := $releases }}
+      <li><a href="#v{{ $r.version }}"{{ if eq $i 0 }} class="active"{{ end }}>{{ $r.version }}{{ with $r.date }}<time datetime="{{ . }}">{{ (time .).Format "Jan 2006" }}</time>{{ end }}</a></li>
+      {{- end }}
+    </ul>
+  </aside>
+<article class="prose docs-body">
+  <h1>{{ .Title }}</h1>
+  <p class="lead">{{ .Params.lead }}</p>
+  {{- range $i, $r := $releases }}
+  <section class="release" id="v{{ $r.version }}">
+    <div class="release-head">
+      <h2>{{ $r.version }}</h2>
+      {{- with $r.date }}<time datetime="{{ . }}">{{ (time .).Format "2 January 2006" }}</time>{{ end }}
+      {{- if eq $i 0 }}<span class="tag-latest">Latest</span>{{ end }}
+    </div>
+    {{- $bullets := slice -}}
+    {{- range split (trim $r.text "\n") "\n" -}}
+      {{- $line := trim . " " -}}
+      {{- if and $line (not (findRE `^v[0-9.]+$` $line)) -}}
+        {{- if hasPrefix $line "•" -}}
+          {{- $bullets = $bullets | append (trim (strings.TrimPrefix "•" $line) " ") -}}
+        {{- else -}}
+          <p>{{ $line }}</p>
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- with $bullets }}
+    <ul>
+      {{- range . }}<li>{{ . }}</li>{{ end }}
+    </ul>
+    {{- end }}
+  </section>
+  {{- end }}
+</article>
+</div>
+<script>
+  // Marks the version being read in the sidebar (and keeps it in view in the mobile chip row).
+  (function () {
+    var links = document.querySelectorAll('.release-nav a');
+    var byId = {};
+    links.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
+    function mark(id) {
+      var a = byId[id];
+      if (!a || a.classList.contains('active')) return;
+      links.forEach(function (l) { l.classList.remove('active'); l.removeAttribute('aria-current'); });
+      a.classList.add('active');
+      a.setAttribute('aria-current', 'location');
+      var nav = a.closest('.docs-nav'), row = a.closest('.release-nav');
+      if (nav.scrollHeight > nav.clientHeight) nav.scrollTop = a.offsetTop - nav.clientHeight / 2;
+      if (row.scrollWidth > row.clientWidth) row.scrollLeft = a.offsetLeft - row.clientWidth / 2;
+    }
+    var sections = document.querySelectorAll('.release');
+    function update() {
+      var current = sections[0];
+      sections.forEach(function (s) { if (s.getBoundingClientRect().top < 100) current = s; });
+      if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 2) current = sections[sections.length - 1];
+      if (current) mark(current.id);
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    update();
+  })();
+</script>
+{{ end }}

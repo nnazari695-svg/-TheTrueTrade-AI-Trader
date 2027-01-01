@@ -1,0 +1,5 @@
+• New bottom bar: Bots, Pairs and Stats. Pairs searches all your bots' pairs; Stats, now with Balance, shows all bots or one.
+• A bot's screen has it all: start, stop, logs and config, plus Positions, Orders, Fills, Closed and Pairs tabs.
+• Charts update on their own; each bot keeps its indicators and templates.
+• New setting: one notification group for all bots.
+• Going back keeps your place, rotating no longer shows "No bot selected", and bots no longer stick on Offline.

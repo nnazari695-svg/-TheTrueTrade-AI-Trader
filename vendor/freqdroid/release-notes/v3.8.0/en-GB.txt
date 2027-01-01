@@ -1,0 +1,6 @@
+Try FreqDroid without a bot of your own.
+
+• Demo bot: tap "Try the demo bot" on Add Bot for a simulated FreqTrade bot on your phone, with made-up trades, charts and every action working.
+• Indicators are drawn in the colours your strategy names (like "orange").
+• Anonymous usage stats (off in Settings → Privacy) and crash reports, never with your bots or trades.
+• iPhone: encrypted push notifications through the FreqDroid relay, even with the app closed.

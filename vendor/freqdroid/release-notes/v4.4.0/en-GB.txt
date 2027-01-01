@@ -1,0 +1,8 @@
+• Bot screen: sort Positions and Open Orders; sort and filter Fills and Closed Trades.
+• Chart: indicators place themselves; an eye hides annotations; flat panels draw.
+• Stake Used counts every open order.
+• Cumulative and Equity charts fit their scale to what's on screen.
+• Bot menu: Full re-sync, for a bot on a new database.
+• Short allowed follows the bot.
+• Balance: stake currency first; open orders get their own slice.
+• Stats: time-held bars fit your trades.

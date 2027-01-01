@@ -1,0 +1,67 @@
+-- Passwords move out of SQLite into the platform SecureStore (Android Keystore,
+-- iOS Keychain). SQL can't encrypt, so the plaintext bot passwords are parked in
+-- settingsEntity under 'legacy_bot_password_<id>'. On first launch
+-- LegacyCredentialMigrator moves them, and the existing 'ntfy_password' row, into
+-- the SecureStore, deletes the rows and VACUUMs the file.
+INSERT OR REPLACE INTO settingsEntity(key, value)
+SELECT 'legacy_bot_password_' || id, password FROM botEntity;
+
+-- botEntity without password. The table is rebuilt because DROP COLUMN needs
+-- SQLite 3.35 (Android 14).
+CREATE TABLE botEntity_new (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    api_url TEXT NOT NULL,
+    username TEXT NOT NULL,
+    is_enabled INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+INSERT INTO botEntity_new(id, name, api_url, username, is_enabled, sort_order)
+SELECT id, name, api_url, username, is_enabled, sort_order FROM botEntity;
+
+-- The AUTOINCREMENT high-water mark restarts at MAX(id) (SQLDelight can't
+-- address sqlite_sequence's columns), so the id of a bot deleted while it was the
+-- newest can be handed out again. deleteBot removes every row and secret keyed
+-- by the id, so nothing stale attaches to the new bot.
+DROP TABLE botEntity;
+ALTER TABLE botEntity_new RENAME TO botEntity;
+
+-- botStatsEntity kept a second copy of the password.
+CREATE TABLE botStatsEntity_new (
+    bot_id INTEGER NOT NULL PRIMARY KEY,
+    bot_name TEXT NOT NULL,
+    api_url TEXT NOT NULL,
+    username TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'OFFLINE',
+    is_live INTEGER NOT NULL DEFAULT 0,
+    open_count INTEGER NOT NULL DEFAULT 0,
+    max_count INTEGER NOT NULL DEFAULT 0,
+    total_trades INTEGER NOT NULL DEFAULT 0,
+    open_profit_ratio REAL NOT NULL DEFAULT 0.0,
+    open_profit_abs REAL NOT NULL DEFAULT 0.0,
+    closed_profit_ratio REAL NOT NULL DEFAULT 0.0,
+    closed_profit_abs REAL NOT NULL DEFAULT 0.0,
+    balance REAL NOT NULL DEFAULT 0.0,
+    stake_currency TEXT NOT NULL DEFAULT '',
+    winning_trades INTEGER NOT NULL DEFAULT 0,
+    losing_trades INTEGER NOT NULL DEFAULT 0
+);
+
+INSERT INTO botStatsEntity_new(
+    bot_id, bot_name, api_url, username,
+    status, is_live, open_count, max_count, total_trades,
+    open_profit_ratio, open_profit_abs,
+    closed_profit_ratio, closed_profit_abs,
+    balance, stake_currency, winning_trades, losing_trades
+)
+SELECT
+    bot_id, bot_name, api_url, username,
+    status, is_live, open_count, max_count, total_trades,
+    open_profit_ratio, open_profit_abs,
+    closed_profit_ratio, closed_profit_abs,
+    balance, stake_currency, winning_trades, losing_trades
+FROM botStatsEntity;
+
+DROP TABLE botStatsEntity;
+ALTER TABLE botStatsEntity_new RENAME TO botStatsEntity;

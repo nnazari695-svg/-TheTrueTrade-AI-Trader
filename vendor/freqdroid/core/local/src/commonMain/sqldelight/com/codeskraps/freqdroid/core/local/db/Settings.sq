@@ -1,0 +1,18 @@
+CREATE TABLE settingsEntity (
+    key TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+upsert:
+INSERT OR REPLACE INTO settingsEntity(key, value) VALUES (?, ?);
+
+selectByKey:
+SELECT value FROM settingsEntity WHERE key = ?;
+
+deleteByKey:
+DELETE FROM settingsEntity WHERE key = ?;
+
+-- Plaintext bot passwords parked by migration 7 until LegacyCredentialMigrator
+-- moves them into the SecureStore. GLOB, not LIKE: '_' is literal here.
+selectLegacyBotPasswords:
+SELECT key, value FROM settingsEntity WHERE key GLOB 'legacy_bot_password_*';

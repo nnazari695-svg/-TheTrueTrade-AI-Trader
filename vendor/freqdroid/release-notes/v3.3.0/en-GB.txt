@@ -1,0 +1,6 @@
+Security and reliability update
+• Bot passwords are encrypted on your phone, and the app signs in with tokens instead of sending your password on every request
+• Warning when a bot uses plain http over the internet
+• Cancel a stuck open order from trade detail
+• Live current rate on open trades, and a warning when a bot stops processing
+• Fixes: large prices shown correctly, refused trade actions reported, full history for big bots, no more overwritten notifications

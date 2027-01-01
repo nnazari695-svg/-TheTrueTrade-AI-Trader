@@ -1,0 +1,7 @@
+v3.2.2.29
+
+Chart overlays for open trades
+• Stop loss line (dashed)
+• Liquidation price line for futures (dashed)
+• Pending limit orders shown as dotted lines
+Entry, SL, liquidation and pending orders now stack on the chart with their own labels alongside the live price.

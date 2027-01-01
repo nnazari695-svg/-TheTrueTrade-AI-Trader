@@ -1,0 +1,27 @@
+{{- /* Marks the ## section being read in a .section-nav sidebar (Web app, Privacy). */ -}}
+<script>
+  // Marks the section being read in the sidebar (and keeps it in view in the mobile chip row).
+  (function () {
+    var links = document.querySelectorAll('.section-nav a');
+    var byId = {};
+    links.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
+    function mark(id) {
+      var a = byId[id];
+      if (!a || a.classList.contains('active')) return;
+      links.forEach(function (l) { l.classList.remove('active'); l.removeAttribute('aria-current'); });
+      a.classList.add('active');
+      a.setAttribute('aria-current', 'location');
+      var row = a.closest('.section-nav');
+      if (row.scrollWidth > row.clientWidth) row.scrollLeft = a.offsetLeft - row.clientWidth / 2;
+    }
+    var headings = Array.prototype.filter.call(document.querySelectorAll('.docs-body h2[id]'), function (h) { return byId[h.id]; });
+    function update() {
+      var current = headings[0];
+      headings.forEach(function (h) { if (h.getBoundingClientRect().top < 200) current = h; });
+      if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 2) current = headings[headings.length - 1];
+      if (current) mark(current.id);
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    update();
+  })();
+</script>

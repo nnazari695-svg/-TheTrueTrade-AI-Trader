@@ -1,0 +1,5 @@
+• New home-screen widgets: today's profit, a chart and, at the largest size, your open trades or bots. They follow your theme and show when a bot is offline.
+• All-bots widget: a total per stake currency, live and dry-run kept apart.
+• Stats Summary: cards, with each ratio on a scale from losing to good.
+• Fills and open orders: entry, add, trim or exit, long or short, and the profit of each trim and exit.
+• Equity and Cumulative charts: clearer dates; equity runs to now.

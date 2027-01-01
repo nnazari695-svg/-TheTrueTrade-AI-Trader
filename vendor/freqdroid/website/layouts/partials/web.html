@@ -1,0 +1,39 @@
+{{- with .Params.web }}
+<section class="web-band" id="web">
+  <div class="container">
+    <div class="section-head">
+      <span class="kicker">{{ .kicker }}</span>
+      <h2>{{ .title }}</h2>
+      <p>{{ .text }}</p>
+    </div>
+    <div class="web-stage">
+      {{ partial "browser.html" (dict "image" .image "alt" .alt "url" .url) }}
+    </div>
+    <div class="wide-grid">
+      <div class="tablet"><img src="{{ .tablet.image }}" alt="{{ .tablet.alt }}" width="1400" height="973" loading="lazy"></div>
+      <div class="wide-list">
+        <h3>Made for wide screens</h3>
+        <p>On an Android tablet, an iPad, a foldable such as the iPhone Duo, a browser window or the desktop app, FreqDroid spreads out.</p>
+        {{- range .layouts }}
+        <div class="wide-item">
+          <span class="wide-icon">{{ partial "icon.html" .icon }}</span>
+          <div><h4>{{ .title }}</h4><p>{{ .text }}</p></div>
+        </div>
+        {{- end }}
+      </div>
+    </div>
+    <div class="web-ways">
+      {{- range .ways }}
+      <div class="web-way">
+        <h3>{{ .title }}</h3>
+        <p>{{ .text }}</p>
+        <div class="web-way-actions">
+          <a class="btn {{ if eq .event "web-app-open" }}btn-primary{{ else }}btn-ghost{{ end }}" href="{{ .link }}" data-umami-event="{{ .event }}" data-umami-event-from="home">{{ .linkText }}</a>
+          {{- if .more }}<a class="link-arrow" href="{{ .more }}">{{ .moreText }} →</a>{{ end }}
+        </div>
+      </div>
+      {{- end }}
+    </div>
+  </div>
+</section>
+{{- end }}

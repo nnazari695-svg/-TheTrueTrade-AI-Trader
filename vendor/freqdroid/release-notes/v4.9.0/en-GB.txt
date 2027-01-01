@@ -1,0 +1,8 @@
+• New desktop app for Windows and Linux, Mac soon: freqdroid.com/desktop
+• App lock: a PIN to open FreqDroid, with Face ID or fingerprint (Settings → Security).
+• Hide amounts: tap the eye above the balance.
+• Wide screens: resizable panes; trades on one row.
+• Logs fill the window; mouse and keys scroll them.
+• Stats: Distribution in stake currency; new Adds / trims.
+• Web and desktop: alerts for closed trades, locks, bot problems.
+• Widget: trade rows fit large text sizes.

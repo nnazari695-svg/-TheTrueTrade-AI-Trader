@@ -1,0 +1,23 @@
+CREATE TABLE botStatsCacheEntity (
+    bot_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    fetched_at INTEGER NOT NULL,
+    PRIMARY KEY (bot_id, kind)
+);
+
+CREATE INDEX idx_bot_stats_cache_bot ON botStatsCacheEntity(bot_id);
+
+selectByBotAndKind:
+SELECT payload, fetched_at FROM botStatsCacheEntity
+WHERE bot_id = ? AND kind = ?;
+
+upsert:
+INSERT OR REPLACE INTO botStatsCacheEntity(bot_id, kind, payload, fetched_at)
+VALUES (?, ?, ?, ?);
+
+deleteByBotId:
+DELETE FROM botStatsCacheEntity WHERE bot_id = ?;
+
+deleteByBotAndKind:
+DELETE FROM botStatsCacheEntity WHERE bot_id = ? AND kind = ?;

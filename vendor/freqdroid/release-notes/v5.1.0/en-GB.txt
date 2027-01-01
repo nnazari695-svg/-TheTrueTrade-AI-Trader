@@ -1,0 +1,4 @@
+• The chart's new Timeframe button shows the other timeframes and pairs your strategy uses. For a backtest, any candles on the server.
+• On big screens, two charts at once, linked by time.
+• A backtest's chart now draws indicators that look back up to a month in full, without gaps, and the signals that depend on them.
+• Calmar is no longer about 5 times too high, on any FreqTrade version. Yours will look lower; the bot isn't doing worse.

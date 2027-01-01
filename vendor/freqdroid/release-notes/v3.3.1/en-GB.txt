@@ -1,0 +1,5 @@
+Privacy fix and polish
+• The app now contacts Firebase and the FreqDroid push relay only after you choose FCM delivery and tap Register. Earlier versions registered at first start; this update removes those registrations
+• Switching away from FCM now deletes your relay registration; registering again gives a new webhook URL
+• Cancelling an unfilled order no longer reports an error
+• Small coin balances show without scientific notation

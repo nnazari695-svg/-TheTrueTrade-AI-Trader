@@ -1,0 +1,7 @@
+-- Trades keep the highest and lowest price seen while open, for exit efficiency (Stats).
+ALTER TABLE tradeEntity ADD COLUMN max_rate REAL;
+ALTER TABLE tradeEntity ADD COLUMN min_rate REAL;
+
+-- Cached closed trades have neither yet: drop them so the next sync fetches them again with
+-- both (a bot with no closed trades gets a full fetch). Open ones refresh from /status.
+DELETE FROM tradeEntity WHERE is_open = 0;

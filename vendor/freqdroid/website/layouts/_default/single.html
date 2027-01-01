@@ -1,0 +1,8 @@
+{{ define "main" }}
+  {{- /* The notification guides have their own layout: layouts/notifications/. */ -}}
+  <article class="prose">
+    <h1>{{ .Title }}</h1>
+    {{ with .Params.lead }}<p class="lead">{{ . }}</p>{{ end }}
+    {{ .Content }}
+  </article>
+{{ end }}

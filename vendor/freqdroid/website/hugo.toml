@@ -1,0 +1,54 @@
+baseURL = "https://freqdroid.com/"
+languageCode = "en"
+title = "FreqDroid — FreqTrade on your phone, your computer and in your browser"
+disableKinds = ["taxonomy", "term", "rss"]
+
+[markup.goldmark.renderer]
+  unsafe = true
+
+[params]
+  description = "Monitor and manage your FreqTrade bots from your phone, your computer or your browser: every bot on one dashboard, your strategy's charts, force entries and exits, and trade alerts. Free and open source, on Android, macOS, Windows, Linux and the web, with iPhone and iPad coming soon."
+  # Replaces description once [params.stores] appStoreLive is true.
+  descriptionLive = "Monitor and manage your FreqTrade bots from your phone, your computer or your browser: every bot on one dashboard, your strategy's charts, force entries and exits, and trade alerts. Free and open source, on Android, iPhone, iPad, macOS, Windows, Linux and the web."
+  ogImage = "/images/bot_comparison.png"
+
+# Where to get the app: the nav's "Get the app" (/get/), layouts/partials/badges.html and the
+# footer read these. appStoreLive is the one switch for the iPhone and iPad app: false shows
+# "App Store soon"; true links the App Store badge to appStore (website/README.md). desktop is
+# the desktop app's page (content/desktop/, layouts/desktop/list.html), with its own switches in
+# [params.desktop].
+[params.stores]
+  play = "https://play.google.com/store/apps/details?id=com.codeskraps.freqdroid"
+  appStore = "https://apps.apple.com/app/id6834137929"
+  appStoreLive = false
+  webApp = "/app/"
+  webZip = "/download/freqdroid-web-latest.zip"
+  desktop = "/desktop/"
+
+# The desktop page (/desktop/). Its files are Conveyor's, in /var/www/freqdroid-desktop
+# (docs/desktop-release.md); the page reads their version from /desktop/metadata.properties.
+# macLive: false shows the Mac as coming (deploy-desktop.sh with NO_MAC); true offers its zips.
+# storeLive: false says the Microsoft Store listing is on its way; true links its badge.
+[params.desktop]
+  storeId = "9N7RHW7X8W64"
+  storeLive = true
+  macLive = false
+
+# The "What's new" page reads the app's release notes and changelog from the repo (the deploy
+# hook checks out the whole tree). Declaring any mount drops Hugo's default for that folder,
+# so assets is listed too.
+[module]
+  [[module.mounts]]
+    source = "assets"
+    target = "assets"
+  [[module.mounts]]
+    source = "../release-notes"
+    target = "assets/release-notes"
+  [[module.mounts]]
+    source = "../CHANGELOG.md"
+    target = "assets/changelog/CHANGELOG.md"
+
+# The notification guides list their ## sections in the sidebar.
+[markup.tableOfContents]
+  startLevel = 2
+  endLevel = 2

@@ -1,0 +1,46 @@
+<footer>
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand"><img src="/icon/favicon.png" alt="" width="24" height="24"><span>FreqDroid</span></div>
+        <p>Your FreqTrade bots, in your pocket, on your computer and in your browser.</p>
+      </div>
+      <div class="footer-cols">
+        <div>
+          <h4>App</h4>
+          <ul>
+            <li><a href="/features/">All features</a></li>
+            <li><a href="/backtest/">Backtest</a></li>
+            <li><a href="/whats-new/">What's new</a></li>
+            <li><a href="/screenshots/">Screenshots</a></li>
+            <li><a href="/web/">Web app</a></li>
+            <li><a href="{{ site.Params.stores.desktop }}" data-umami-event="desktop-download" data-umami-event-from="footer">Desktop app</a></li>
+            <li><a href="/get/">Get the app</a></li>
+            <li><a href="{{ site.Params.stores.play }}" data-umami-event="play-store-click" data-umami-event-from="footer">Google Play</a></li>
+            {{- if site.Params.stores.appStoreLive }}
+            <li><a href="{{ site.Params.stores.appStore }}" data-umami-event="app-store-click" data-umami-event-from="footer">App Store</a></li>
+            {{- end }}
+          </ul>
+        </div>
+        <div>
+          <h4>Help</h4>
+          <ul>
+            <li><a href="/faq/">FAQ</a></li>
+            <li><a href="/notifications/">Notification setup</a></li>
+            <li><a href="/api/">Custom bots (API)</a></li>
+            <li><a href="/support/">Support</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Project</h4>
+          <ul>
+            <li><a href="https://codeskraps.com/projects/freqdroid/">Source code</a></li>
+            <li><a href="https://freqtrade.io/">FreqTrade</a></li>
+            <li><a href="/privacy/">Privacy</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="footer-legal">© {{ now.Format "2006" }} codeskraps · MIT License. FreqDroid is an independent client and is not affiliated with the FreqTrade project. Trading carries a high risk of loss. This site counts visits with self-hosted, cookie-free Umami analytics.</div>
+  </div>
+</footer>

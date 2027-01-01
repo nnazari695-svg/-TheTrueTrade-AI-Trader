@@ -1,0 +1,1 @@
+freqtrade,crypto,algo,algorithmic,strategy,ntfy,dry run,profit,trades,open source,self-hosted,remote

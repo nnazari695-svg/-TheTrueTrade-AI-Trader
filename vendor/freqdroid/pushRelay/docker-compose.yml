@@ -1,0 +1,44 @@
+services:
+  relay:
+    build: .
+    container_name: freqdroid-push
+    restart: unless-stopped
+    # Unprivileged. RELAY_UID/RELAY_GID come from a server-side .env (not in git): a UID that owns
+    # data/ and can read the service-account JSON. See docs/push-relay.md → Deploy.
+    user: "${RELAY_UID:-10001}:${RELAY_GID:-10001}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:8088:8088"
+    # docker logs used to grow without bound.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    volumes:
+      - ./data:/data
+      - ./secrets/firebase-admin.json:/run/secrets/firebase-admin.json:ro
+      # APNs key for iPhones (docs/push-relay.md → iPhone (APNs)). Put the file there before
+      # `docker compose up`: a missing source makes Docker create an empty directory instead.
+      - ./secrets/apns-key.p8:/run/secrets/apns-key.p8:ro
+    environment:
+      - FCM_PROJECT_ID=freqdroid-11616
+      - GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/firebase-admin.json
+      - RELAY_DB_PATH=/data/relay.db
+      - LOG_LEVEL=INFO
+      # Limits (see docs/push-relay.md → Limits); override from the server-side .env.
+      - PUSH_RATE_PER_MINUTE=${PUSH_RATE_PER_MINUTE:-120}
+      - MAX_DEVICES=${MAX_DEVICES:-50000}
+      - MAX_BODY_BYTES=${MAX_BODY_BYTES:-3000}
+      - PRUNE_AFTER_DAYS=${PRUNE_AFTER_DAYS:-365}
+      - DEAD_FCM_GRACE_DAYS=${DEAD_FCM_GRACE_DAYS:-30}
+      # Server errors go to GlitchTip (crash.codeskraps.com) when this is set in the server-side
+      # .env; empty means nothing is sent. Events are scrubbed first: see error_reporting.py.
+      - GLITCHTIP_DSN=${GLITCHTIP_DSN:-}
+      # The APNs key's ID (10 characters, from the Apple Developer site); empty keeps iPhones off.
+      - APNS_KEY_PATH=/run/secrets/apns-key.p8
+      - APNS_KEY_ID=${APNS_KEY_ID:-}

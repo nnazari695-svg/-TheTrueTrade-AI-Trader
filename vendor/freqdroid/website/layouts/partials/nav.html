@@ -1,0 +1,50 @@
+{{- /* Every link is a page of its own; none jumps into the home page. "Get the app" opens /get/. */ -}}
+{{- $links := slice
+  (dict "href" "/features/" "text" "Features")
+  (dict "href" "/backtest/" "text" "Backtest")
+  (dict "href" "/screenshots/" "text" "Screenshots")
+  (dict "href" "/notifications/" "text" "Notifications")
+  (dict "href" "/web/" "text" "Web app")
+  (dict "href" "/faq/" "text" "FAQ")
+  (dict "href" "/whats-new/" "text" "What's new")
+-}}
+{{- $here := .RelPermalink -}}
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="nav-brand" href="/">
+      <img src="/icon/favicon.png" alt="" width="28" height="28">
+      <span>FreqDroid</span>
+    </a>
+    <ul class="nav-links">
+      {{- range $links }}
+      <li><a href="{{ .href }}"{{ if hasPrefix $here .href }} aria-current="page"{{ end }}>{{ .text }}</a></li>
+      {{- end }}
+    </ul>
+    <div class="nav-actions">
+      <a class="nav-cta" href="/get/"{{ if hasPrefix $here "/get/" }} aria-current="page"{{ end }}>Get the app</a>
+      <details class="nav-menu">
+        <summary aria-label="Menu">{{ partial "icon.html" "menu" }}</summary>
+        <ul>
+          {{- range $links }}
+          <li><a href="{{ .href }}"{{ if hasPrefix $here .href }} aria-current="page"{{ end }}>{{ .text }}</a></li>
+          {{- end }}
+          <li class="nav-menu-sep"><a href="/support/">Support</a></li>
+          <li><a href="/privacy/">Privacy</a></li>
+        </ul>
+      </details>
+    </div>
+  </div>
+</nav>
+{{- /* Close the phone menu when a link is followed or on a tap outside. */ -}}
+<script>
+  (function () {
+    var menu = document.querySelector('.nav-menu');
+    if (!menu) return;
+    menu.querySelectorAll('a').forEach(function (a) {
+      a.addEventListener('click', function () { menu.removeAttribute('open'); });
+    });
+    document.addEventListener('click', function (e) {
+      if (menu.open && !menu.contains(e.target)) menu.removeAttribute('open');
+    });
+  })();
+</script>

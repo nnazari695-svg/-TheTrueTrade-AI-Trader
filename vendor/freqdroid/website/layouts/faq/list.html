@@ -1,0 +1,32 @@
+{{ define "main" }}
+{{- /* /faq/: every question, from content/faq/_index.md. A link to /faq/#<id> opens that answer. */ -}}
+<section class="page-head faq-page">
+  <div class="container">
+    <span class="kicker">FAQ</span>
+    <h1 class="section-title">{{ .Title }}</h1>
+    <p class="page-lead">{{ .Params.lead }}</p>
+    <div class="faq">
+      {{- range .Params.groups }}
+      <h2 class="faq-group">{{ .title }}</h2>
+      {{- range .questions }}
+      <details id="{{ .id }}">
+        <summary>{{ .q }}</summary>
+        <div class="answer">{{ if and site.Params.stores.appStoreLive .aLive }}{{ .aLive | safeHTML }}{{ else }}{{ .a | safeHTML }}{{ end }}</div>
+      </details>
+      {{- end }}
+      {{- end }}
+    </div>
+    <p class="faq-foot">Still stuck? <a class="link-arrow" href="/support/">Get support →</a></p>
+  </div>
+</section>
+<script>
+  (function () {
+    function openHash() {
+      var d = location.hash && document.getElementById(location.hash.slice(1));
+      if (d && d.tagName === 'DETAILS') { d.open = true; d.scrollIntoView(); }
+    }
+    openHash();
+    window.addEventListener('hashchange', openHash);
+  })();
+</script>
+{{ end }}

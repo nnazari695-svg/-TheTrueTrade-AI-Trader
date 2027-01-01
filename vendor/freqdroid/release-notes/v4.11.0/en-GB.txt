@@ -1,0 +1,2 @@
+• Performance: tap a pair, tag or exit reason for its own screen: cumulative profit, stats and its trades. Market and Adds / trims open it for their pairs
+• Cumulative charts now run on a time axis: flat while nothing trades, rising or falling during each trade

@@ -1,0 +1,53 @@
+-- Passwords are not stored here: they live in the platform SecureStore
+-- (Android Keystore / iOS Keychain), keyed by bot id. See BotCredentials.
+CREATE TABLE botEntity (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    api_url TEXT NOT NULL,
+    username TEXT NOT NULL,
+    is_enabled INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    color TEXT,
+    -- BotKind: TRADING, or BACKTEST for a server in webserver mode
+    kind TEXT NOT NULL DEFAULT 'TRADING'
+);
+
+selectAll:
+SELECT * FROM botEntity ORDER BY sort_order ASC, id ASC;
+
+selectTrading:
+SELECT * FROM botEntity WHERE kind = 'TRADING' ORDER BY sort_order ASC, id ASC;
+
+selectEnabled:
+SELECT * FROM botEntity WHERE is_enabled = 1 AND kind = 'TRADING' ORDER BY sort_order ASC, id ASC;
+
+selectById:
+SELECT * FROM botEntity WHERE id = ?;
+
+insert:
+INSERT INTO botEntity(name, api_url, username, color, kind)
+VALUES (?, ?, ?, ?, ?);
+
+setEnabled:
+UPDATE botEntity SET is_enabled = ? WHERE id = ?;
+
+updateSortOrder:
+UPDATE botEntity SET sort_order = ? WHERE id = ?;
+
+updateName:
+UPDATE botEntity SET name = ? WHERE id = ?;
+
+update:
+UPDATE botEntity SET name = ?, api_url = ?, username = ?, color = ?, kind = ? WHERE id = ?;
+
+deleteById:
+DELETE FROM botEntity WHERE id = ?;
+
+existsByUrl:
+SELECT COUNT(*) FROM botEntity WHERE api_url = ?;
+
+count:
+SELECT COUNT(*) FROM botEntity;
+
+lastInsertRowId:
+SELECT last_insert_rowid();

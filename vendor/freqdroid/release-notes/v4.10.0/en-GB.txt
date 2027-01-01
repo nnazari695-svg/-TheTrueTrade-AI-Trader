@@ -1,0 +1,8 @@
+• Stats has a period chip (1M to 1Y, YTD or days you pick) and can compare with the period before
+• Cumulative shows win rate, profit factor or profit per trade over the last 30 trades
+• Summary: gross profit and loss, a Days card, best/worst pair and trade, durations
+• The demo bot now shorts and adds to or trims trades
+• Open profit % now matches FreqUI
+• Positions no longer show a trade's adds
+• vs Hold is gone
+• Chart: off-screen orders no longer pile up on the price axis

@@ -1,0 +1,7 @@
+-- Notifications keep FreqTrade's event type, which the notification list filters by. Older rows
+-- have none, except liquidation warnings, which FreqDroid has always recognised by their text.
+ALTER TABLE notificationEntity ADD COLUMN type TEXT;
+
+UPDATE notificationEntity SET type = 'liquidation_warning'
+WHERE message LIKE '%liquidation warning%' OR message LIKE '%liquidation_warning%'
+   OR title LIKE '%liquidation warning%' OR title LIKE '%liquidation_warning%';

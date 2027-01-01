@@ -1,0 +1,23 @@
+    <!-- freqdroid.com/app only (scripts/deploy-web.sh puts this before </head>; the zip has none):
+         a cookieless Umami page view each time the app is opened, in the freqdroid.com website's
+         stats. Nothing when Settings → Privacy → Usage stats is off. -->
+    <script>
+        try {
+            if (localStorage.getItem("freqdroid.setting.share_usage_stats") !== "false") {
+                const umami = document.createElement("script");
+                umami.defer = true;
+                umami.src = "https://umami.codeskraps.com/script.js";
+                umami.dataset.websiteId = "1303cb11-bf2d-4eaf-9870-e304398def79";
+                umami.dataset.domains = "freqdroid.com";
+                // The address after # names the screen, with ids (RoutePath.kt): one view per visit, as before.
+                umami.dataset.excludeHash = "true";
+                // The tab's title names the screen, a bot's name or a pair included: Umami gets "FreqDroid".
+                window.freqdroidUmamiBeforeSend = function (type, payload) {
+                    if (payload && typeof payload === "object") payload.title = "FreqDroid";
+                    return payload;
+                };
+                umami.dataset.beforeSend = "freqdroidUmamiBeforeSend";
+                document.head.appendChild(umami);
+            }
+        } catch (e) {}
+    </script>

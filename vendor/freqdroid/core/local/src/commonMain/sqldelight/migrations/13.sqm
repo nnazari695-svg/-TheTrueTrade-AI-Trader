@@ -1,0 +1,3 @@
+-- The Bots tab and widgets build their rows from the generic cache now (general info, balance
+-- and a status kind), so the old per-bot stats table goes.
+DROP TABLE IF EXISTS botStatsEntity;

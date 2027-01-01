@@ -1,0 +1,1 @@
+• Every bot's chart can now show other timeframes and the bot's other pairs, whatever its strategy uses. On big screens, any of them can be the second chart.

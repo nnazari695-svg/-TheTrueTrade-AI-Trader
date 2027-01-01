@@ -1,0 +1,61 @@
+FreqDroid is a desktop client for self-hosted FreqTrade trading bots. Connect to one or more bots to monitor open trades, review history, track performance and act on your trades, in a window made for a wide screen.
+
+━━━━━━━━━━━━━━━━━━━━
+
+KEY FEATURES
+
+◆ Bots, Pairs and Stats
+Bots: totals per stake currency and a card per bot. Pairs: every bot's pairs in one searchable list, with live price and open profit. Stats, for all bots or one: summary, profit calendar, equity, timing, performance, long against short, what the next trades could bring, and your bot against holding the coins it traded.
+
+◆ A Workspace per Bot
+The bot's summary, a candle chart and its trades side by side, as on FreqUI's Trade page: balance and unrealised profit, equity and profit charts, Positions, Orders, Fills, Closed trades and Pairs. Drag the dividers to size each part. Trades and bot state update live over FreqTrade's websocket.
+
+◆ Trading Control
+Force entries and exits (market or limit, full or partial), cancel a stuck open order, reload or delete trades, start / stop the bot, reload its config, and manage the blacklist and pair locks. Bot controls and trade actions ask for confirmation first.
+
+◆ Charts
+Candlestick charts that refresh on their own, six chart types including Heikin-Ashi, a log scale, your entries, exits and open orders drawn where they filled, and your strategy's entry and exit signals. Add your strategy's indicators on the main chart or a subplot, style each line, and save sets as templates, kept per bot. See other timeframes and the bot's other pairs, in a second chart beside or below the first, linked by time.
+
+◆ Backtests
+Add a FreqTrade server in webserver mode and it gets a tab of its own: download candles, run a strategy, and read the result with the same stats and charts as your bots, with each trade on its pair's candles. Compare up to four runs side by side, or backtest a bot from its own screen and see which of its trades match.
+
+◆ Alerts from the Tray
+Closed trades, cancelled orders, pair locks, a bot stopping or warning, liquidation risk, and a bot that stops answering, as Windows notifications, straight from each bot's own connection. Nothing to set up: no push service, no server in between. Close the window and FreqDroid keeps listening in the tray, whose menu shows today's profit and open trades per bot.
+
+◆ Logs with a Mouse and Keys
+A bot's logs fill the window; scroll with the wheel, the scrollbars or the keyboard.
+
+◆ No CORS to Set Up
+Unlike a browser, the app talks to your bots directly: they don't need to send CORS headers.
+
+◆ Secure by Design
+Bot passwords are encrypted with a key kept in Windows Credential Manager, the app signs in with FreqTrade's session tokens instead of sending your password on every request, it warns you when a bot uses unencrypted http over the internet, and an optional PIN (App lock) keeps others out.
+
+◆ Theme Customization
+Light, dark or system theme, your accent colour from a full HSL colour picker, a colour for each bot, and times in your time zone or UTC.
+
+◆ Offline-Ready
+Trade history and bot configuration are cached, so you can browse them while your bot is offline.
+
+━━━━━━━━━━━━━━━━━━━━
+
+PRIVACY FIRST
+
+FreqDroid has no accounts or advertising, and its developers never see your trading data. Anonymous usage stats (which you can turn off in Settings) and crash reports go to the developer's own servers and never include your bots, logins or trades. Besides those, the app talks only to your own bots.
+
+Full policy: https://freqdroid.com/privacy/
+
+━━━━━━━━━━━━━━━━━━━━
+
+REQUIREMENTS
+
+FreqDroid connects to FreqTrade bots via their REST API. You need at least one running FreqTrade instance with the API enabled. The app does not run a bot itself — it is a remote client. To look around first, choose "Try the demo bot" on the Add Bot screen: a simulated bot inside the app, with made-up trades. Some features need a recent FreqTrade (wallet history needs 2026.4 or later); the app adapts to your bot's version.
+
+━━━━━━━━━━━━━━━━━━━━
+
+OPEN SOURCE
+
+FreqDroid is fully open source under the MIT License. Also on Android, iPhone, iPad, macOS, Linux and the web.
+
+Source code: https://codeskraps.com/projects/freqdroid/files/
+Website: https://freqdroid.com

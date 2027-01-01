@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget until it has loaded; then WidgetColors.kt. -->
+<resources>
+    <color name="widget_background">#FFF8FAFC</color>
+    <color name="widget_text">#FF0F172A</color>
+</resources>

@@ -1,0 +1,24 @@
+{{- /* Marks the chip of the section being read, and keeps it in view in the row. */ -}}
+<script>
+  (function () {
+    var row = document.querySelector('.chip-row');
+    var sections = document.querySelectorAll('[data-chip-section]');
+    if (!row || !sections.length) return;
+    var active;
+    function update() {
+      var id = '';
+      sections.forEach(function (s) { if (s.getBoundingClientRect().top < 220) id = s.id; });
+      if (id === active) return;
+      active = id;
+      row.querySelectorAll('a').forEach(function (a) {
+        var on = a.getAttribute('href') === '#' + id;
+        if (on) {
+          a.setAttribute('aria-current', 'location');
+          row.scrollLeft = a.offsetLeft - (row.clientWidth - a.offsetWidth) / 2;
+        } else a.removeAttribute('aria-current');
+      });
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    update();
+  })();
+</script>

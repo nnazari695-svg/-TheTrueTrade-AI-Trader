@@ -1,0 +1,203 @@
+# App Store lanes (fastlane deliver and pilot), imported by the app's Play Fastfile. Copy of
+# ~/Repos/mysystem/appstore/Fastfile, saved as fastlane/AppStoreFastfile: only the IOS_APP block
+# is per app. Change the rest there and copy it to every app. Setup (API key, account steps):
+# ~/Repos/mysystem/appstore/README.md.
+#
+#   fastlane ios status       the app, its App Store versions and latest builds (read-only)
+#   fastlane ios metadata     upload store text (and screenshots, if any), no build, no submit
+#   fastlane ios beta         archive, sign, upload to TestFlight, upload dSYMs to GlitchTip
+#   fastlane ios submit       submit the version for review with a TestFlight build (build:N)
+#
+# Signing: automatic, through the Apple ID signed in under Xcode → Settings → Accounts (an
+# Account Holder or Admin): the archive is signed for development, then the export re-signs it
+# for the App Store with the distribution certificate Apple keeps for the team. An App Manager API
+# key can't create that certificate ("Cloud signing permission error"), so the key only uploads.
+# The team needs one registered device for the development profile (a Mac counts). Don't archive
+# unsigned: the export then leaves Sentry.framework with a signature App Store upload rejects.
+
+# deliver reads the store text with Ruby's default encoding, which is US-ASCII when the shell's
+# locale isn't UTF-8 (a background shell, cron): then any accented text stops it with "invalid
+# byte sequence in US-ASCII". Read files as UTF-8 whatever the locale.
+Encoding.default_external = Encoding::UTF_8
+
+IOS_APP = {
+  app_identifier: "com.codeskraps.freqdroid",
+  team_id: "7NS72XPVSX",
+  project: "iosApp/iosApp.xcodeproj",
+  scheme: "iosApp",
+  # MARKETING_VERSION (= versionName) and CURRENT_PROJECT_VERSION (= versionCode)
+  xcconfig: "iosApp/Configuration/Config.xcconfig",
+  # deliver layout: <locale>/{name,subtitle,description,keywords,...}.txt, plus top-level files
+  metadata: "fastlane/metadata/ios",
+  # deliver layout: <locale>/*.png (iPhone and iPad sizes side by side); skipped while empty
+  screenshots: "fastlane/screenshots/ios",
+  # deliver's age rating JSON; skipped while missing (answered by hand in App Store Connect)
+  age_rating: "fastlane/metadata/ios/age_rating.json",
+  # "What's New": <play-locale>.txt in this dir (%{name} = versionName), copied to the App Store
+  # locale in :locales. Not sent for the first version, which has none.
+  release_notes: "release-notes/v%{name}",
+  # Play folder → App Store locale. Both listings are en-GB only.
+  locales: { "en-GB" => "en-GB" },
+  # Called with the .xcarchive after the upload; its failure only warns. Uploads the dSYMs to
+  # GlitchTip project freqdroidapp (docs/crash-reporting.md).
+  dsyms: "scripts/upload-dsyms.sh",
+}
+
+IOS_ROOT = File.expand_path("..", __dir__)
+ASC_KEY = File.expand_path(ENV["ASC_KEY_JSON"] || "~/.config/app-store-connect/fastlane.json")
+
+platform :ios do
+  before_all do
+    UI.user_error!("No App Store Connect key at #{ASC_KEY}, see ~/Repos/mysystem/appstore/README.md") unless File.exist?(ASC_KEY)
+    key = asc_key
+    app_store_connect_api_key(key_id: key[:key_id], issuer_id: key[:issuer_id], key_filepath: key[:p8])
+  end
+
+  desc "The app, its App Store versions and latest builds (read-only)"
+  lane :status do
+    app = asc_app
+    UI.message("#{app.name} (#{app.bundle_id}), primary language #{app.primary_locale}")
+    app.get_app_store_versions.each do |v|
+      UI.message("  version #{v.version_string}: #{v.app_store_state}")
+    end
+    builds = Spaceship::ConnectAPI::Build.all(app_id: app.id, sort: "-uploadedDate", limit: 5)
+    UI.message("  no builds yet") if builds.empty?
+    builds.each { |b| UI.message("  build #{b.version} (#{b.app_version}): #{b.processing_state}, uploaded #{b.uploaded_date}") }
+  end
+
+  desc "Upload store text (and screenshots, if any) for the version in the xcconfig. No build, no submit"
+  lane :metadata do
+    name, = ios_version
+    deliver_with(name, submit: false)
+  end
+
+  desc "Archive the app, upload it to TestFlight, then its dSYMs to GlitchTip"
+  lane :beta do
+    name, code = ios_version
+    latest = latest_testflight_build_number(app_identifier: IOS_APP[:app_identifier], initial_build_number: 0)
+    UI.user_error!("TestFlight already has build #{latest}; bump CURRENT_PROJECT_VERSION (versionCode) above it.") if latest >= code
+
+    ipa = ios_archive_and_export(code)
+    upload_to_testflight(ipa: ipa, app_identifier: IOS_APP[:app_identifier],
+                         skip_waiting_for_build_processing: true)
+    UI.success("#{name} (#{code}) uploaded to TestFlight; App Store Connect processes it in a few minutes.")
+
+    archive = ios_path("fastlane/build/ios/#{IOS_APP[:scheme]}-#{code}.xcarchive")
+    script = ios_path(IOS_APP[:dsyms])
+    sh(script, "--optional", archive) if archive && File.exist?(script)
+  end
+
+  desc "Submit the version for review with TestFlight build build:N (default: CURRENT_PROJECT_VERSION)"
+  lane :submit do |options|
+    name, code = ios_version
+    deliver_with(name, submit: true, build: (options[:build] || code).to_s)
+  end
+end
+
+def ios_path(relative)
+  File.expand_path(relative, IOS_ROOT)
+end
+
+def asc_key
+  json = JSON.parse(File.read(ASC_KEY))
+  { key_id: json.fetch("key_id"), issuer_id: json.fetch("issuer_id"), p8: File.expand_path(json.fetch("key_filepath")) }
+end
+
+def asc_app
+  Spaceship::ConnectAPI::App.find(IOS_APP[:app_identifier]) ||
+    UI.user_error!("No app #{IOS_APP[:app_identifier]} in App Store Connect; create it there first.")
+end
+
+# [MARKETING_VERSION, CURRENT_PROJECT_VERSION] from the xcconfig
+def ios_version
+  text = File.read(ios_path(IOS_APP[:xcconfig]))
+  name = text[/^\s*MARKETING_VERSION\s*=\s*(\S+)/, 1]
+  code = text[/^\s*CURRENT_PROJECT_VERSION\s*=\s*(\d+)/, 1]
+  UI.user_error!("No MARKETING_VERSION / CURRENT_PROJECT_VERSION in #{IOS_APP[:xcconfig]}") unless name && code
+  [name, code.to_i]
+end
+
+# Archives the app (development-signed), then exports an App Store .ipa, both through Xcode's account.
+# Logs: fastlane/build/ios/{archive,export}.log. Returns the .ipa path.
+def ios_archive_and_export(code)
+  dir = ios_path("fastlane/build/ios")
+  archive = File.join(dir, "#{IOS_APP[:scheme]}-#{code}.xcarchive")
+  export = File.join(dir, "export")
+  FileUtils.rm_rf([archive, export])
+  FileUtils.mkdir_p(dir)
+
+  UI.message("Archiving #{IOS_APP[:scheme]}, log in #{dir}/archive.log")
+  run_logged(["xcodebuild", "-project", ios_path(IOS_APP[:project]), "-scheme", IOS_APP[:scheme],
+              "-configuration", "Release", "-destination", "generic/platform=iOS",
+              "-archivePath", archive, "-allowProvisioningUpdates",
+              "DEVELOPMENT_TEAM=#{IOS_APP[:team_id]}", "clean", "archive"], File.join(dir, "archive.log"))
+
+  options = File.join(dir, "ExportOptions.plist")
+  File.write(options, <<~PLIST)
+    <?xml version="1.0" encoding="UTF-8"?>
+    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+    <plist version="1.0"><dict>
+      <key>method</key><string>app-store-connect</string>
+      <key>teamID</key><string>#{IOS_APP[:team_id]}</string>
+      <key>signingStyle</key><string>automatic</string>
+      <key>destination</key><string>export</string>
+      <key>uploadSymbols</key><true/>
+    </dict></plist>
+  PLIST
+  UI.message("Signing the App Store export with Xcode's account, log in #{dir}/export.log")
+  run_logged(["xcodebuild", "-exportArchive", "-archivePath", archive, "-exportPath", export,
+              "-exportOptionsPlist", options, "-allowProvisioningUpdates"], File.join(dir, "export.log"))
+
+  Dir[File.join(export, "*.ipa")].first ||
+    UI.user_error!("No .ipa in #{export}, see #{dir}/export.log")
+end
+
+# Runs a command with its output in log; on failure shows the log's errors and stops
+def run_logged(cmd, log)
+  ok = system(*cmd, out: log, err: [:child, :out])
+  return if ok
+  errors = File.readlines(log).grep(/error|FAILED/i).last(15)
+  UI.user_error!("#{File.basename(cmd.first)} failed (#{log}):\n#{errors.join}")
+end
+
+# The metadata tree with "What's New" laid over it, in fastlane/build/ios-metadata
+def stage_ios_metadata(name)
+  staged = ios_path("fastlane/build/ios-metadata")
+  FileUtils.rm_rf(staged)
+  FileUtils.mkdir_p(File.dirname(staged))
+  FileUtils.cp_r(ios_path(IOS_APP[:metadata]), staged)
+  live = asc_app.get_app_store_versions.any? { |v| v.app_store_state == "READY_FOR_SALE" }
+  notes = ios_path(format(IOS_APP[:release_notes], name: name))
+  if live && File.directory?(notes)
+    IOS_APP[:locales].each do |play, appstore|
+      src = File.join(notes, "#{play}.txt")
+      dest = File.join(staged, appstore)
+      File.write(File.join(dest, "release_notes.txt"), File.read(src)) if File.exist?(src) && File.directory?(dest)
+    end
+  end
+  staged
+end
+
+def deliver_with(name, submit:, build: nil)
+  shots = ios_path(IOS_APP[:screenshots])
+  has_shots = Dir[File.join(shots, "**", "*.{png,jpg,jpeg}")].any?
+  rating = ios_path(IOS_APP[:age_rating])
+  deliver(
+    app_identifier: IOS_APP[:app_identifier],
+    app_version: name,
+    build_number: build,
+    metadata_path: stage_ios_metadata(name),
+    screenshots_path: has_shots ? shots : nil,
+    skip_screenshots: !has_shots,
+    overwrite_screenshots: has_shots,
+    app_rating_config_path: File.exist?(rating) ? rating : nil,
+    skip_binary_upload: true,
+    skip_app_version_update: false,
+    submit_for_review: submit,
+    automatic_release: false,
+    force: true,
+    run_precheck_before_submit: false,
+    precheck_include_in_app_purchases: false,
+    submission_information: submit ? { add_id_info_uses_idfa: false, export_compliance_uses_encryption: false } : nil
+  )
+end

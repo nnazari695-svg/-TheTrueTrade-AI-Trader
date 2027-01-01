@@ -1,0 +1,2 @@
+• Emoji in notifications show in colour, such as ✳️ on a profitable exit and ⚠️ on a stoploss.
+• Notification cards show the bot name in its colour.

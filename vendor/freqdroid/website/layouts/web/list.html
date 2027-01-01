@@ -1,0 +1,35 @@
+{{ define "main" }}
+{{- /* The Web app page: a sidebar with its ## sections, like the notification guides and What's
+       new, highlighting the one being read; on a phone it's a row of chips. */ -}}
+{{- $sections := slice -}}
+{{- /* No # heading in the content, so the ## ones sit under one level-0 entry. */ -}}
+{{- range .Fragments.Headings -}}
+  {{- range .Headings -}}
+    {{- if eq .Level 2 }}{{ $sections = $sections | append . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+<div class="container docs">
+  <aside class="docs-nav" aria-label="On this page">
+    <p class="docs-nav-title">Web app</p>
+    <ul class="docs-guides section-nav">
+      {{- range $i, $s := $sections }}
+      <li><a href="#{{ $s.ID }}"{{ if eq $i 0 }} class="active"{{ end }}>{{ $s.Title | safeHTML }}</a></li>
+      {{- end }}
+    </ul>
+    <div class="docs-toc">
+      <p class="docs-nav-title">Links</p>
+      <ul>
+        <li><a href="/app/" data-umami-event="web-app-open" data-umami-event-from="sidebar">Open the web app</a></li>
+        <li><a href="/download/freqdroid-web-latest.zip" data-umami-event="web-app-download" data-umami-event-from="sidebar">Download the latest</a></li>
+        <li><a href="/download/" data-umami-event="web-app-versions" data-umami-event-from="sidebar">All versions</a></li>
+      </ul>
+    </div>
+  </aside>
+  <article class="prose docs-body">
+    <h1>{{ .Title }}</h1>
+    {{ with .Params.lead }}<p class="lead">{{ . }}</p>{{ end }}
+    {{ .Content }}
+  </article>
+</div>
+{{ partial "section-nav-script.html" . }}
+{{ end }}

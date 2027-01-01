@@ -1,0 +1,13 @@
+{{ define "main" }}
+  {{ if eq .Section "features" }}
+    {{- partial "features-page.html" . -}}
+  {{ else if eq .Section "screenshots" }}
+    {{- partial "screenshots-page.html" . -}}
+  {{ else }}
+    <article class="prose">
+      <h1>{{ .Title }}</h1>
+      {{ with .Params.lead }}<p class="lead">{{ . }}</p>{{ end }}
+      {{ .Content }}
+    </article>
+  {{ end }}
+{{ end }}

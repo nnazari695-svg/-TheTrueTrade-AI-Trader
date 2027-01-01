@@ -1,0 +1,3 @@
+• Push notifications: Unregister now stays off after you restart the app. Before, the app registered again on its next start, with a new webhook URL.
+• Fixed a crash when leaving the app while editing a bot.
+• Live notifications: fixed a crash on Android 15 and later after several hours in the background.

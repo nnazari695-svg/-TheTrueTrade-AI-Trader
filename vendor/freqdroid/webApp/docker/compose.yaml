@@ -1,0 +1,15 @@
+# docker compose up -d, then open http://<this machine>:8081
+services:
+  freqdroid-web:
+    build: .
+    image: freqdroid-web:@VERSION@
+    container_name: freqdroid-web
+    ports:
+      - "8081:8080"
+    environment:
+      # Optional. Each bot as name=URL, separated by spaces. In FreqDroid, add the bot with the
+      # URL http://<this machine>:8081/bots/<name>. Leave it empty to connect to bots directly
+      # (they then need FreqTrade's CORS setting).
+      BOTS: ""
+      # BOTS: "main=http://192.168.1.10:8080 spot=http://freqtrade:8080"
+    restart: unless-stopped

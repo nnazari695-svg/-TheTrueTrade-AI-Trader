@@ -1,0 +1,11 @@
+• Live updates: trades and bot state show at once.
+• Lock pairs; locked pairs go last.
+• Bot screen: profit factor; renamed tabs.
+• Trade screen: orders by state; strategy data.
+• Pairs: profit % first; quote currency dimmed.
+• Shorter times (Dec 4, 09:30).
+• Bots tab: summary fills the top.
+• Summary: fees, funding, durations, strategy params.
+• Distribution: break-even and average lines.
+• Config: host CPU and RAM.
+• Fixes: paused bots; stats empty after waking.

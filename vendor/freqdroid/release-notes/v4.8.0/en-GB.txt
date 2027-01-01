@@ -1,0 +1,3 @@
+• Stats has new tabs. Calendar: each day's profit. Best / worst: how far each trade went against you. What if: where the next 100 trades could go. Market: your bot against holding the coins. Long / Short: for bots that can short.
+• Summary: what you put in and what it earned. Equity: how far below its peak. Performance: bars for what makes or loses money.
+• Fixed: a blank screen after going back in a resized window, and empty Stats pages on the web after a reload.

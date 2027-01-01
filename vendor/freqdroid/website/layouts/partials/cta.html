@@ -1,0 +1,12 @@
+{{- with .Params.cta }}
+<section class="cta">
+  <div class="container">
+    <div class="cta-band">
+      <img class="cta-icon" src="/icon/ic_launcher.webp" alt="" width="72" height="72" loading="lazy">
+      <h2>{{ .title }}</h2>
+      <p>{{ if and site.Params.stores.appStoreLive .textLive }}{{ .textLive }}{{ else }}{{ .text }}{{ end }}</p>
+      {{ partial "badges.html" (dict "from" "cta") }}
+    </div>
+  </div>
+</section>
+{{- end }}

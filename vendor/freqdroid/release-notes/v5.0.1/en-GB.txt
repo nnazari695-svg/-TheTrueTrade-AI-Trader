@@ -1,0 +1,3 @@
+• New backtest warns when the server has no candles for the timeframe it would use.
+• A backtest's chart now scrolls through the whole run: just drag, and it loads as you go.
+• Add Bot and Edit Bot no longer stretch across wide screens.

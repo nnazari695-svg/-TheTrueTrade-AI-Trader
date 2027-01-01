@@ -1,0 +1,213 @@
+# Google Play lanes (fastlane supply). Copy of ~/Repos/mysystem/play/Fastfile: only the APP
+# block is per app. Change the rest there and copy it to every app. Setup (service account,
+# key, permissions): ~/Repos/mysystem/play/README.md.
+#
+#   fastlane status              tracks and their releases on Play (read-only)
+#   fastlane pull                Play's listing, images and changelogs → APP[:metadata]
+#   fastlane metadata            upload listing text and images (no build)
+#   fastlane internal            build the signed AAB, upload it to the internal track
+#   fastlane promote             promote the latest internal build (to:production rollout:0.1)
+#   fastlane default_language    set the listing's default language (lang:es-ES)
+#   fastlane validate            check the service-account key
+#
+# Signing: app/build.gradle.kts reads the git-ignored keystore.properties in the repo root
+# (see keystore.properties.example).
+
+APP = {
+  package: "com.codeskraps.freqdroid",
+  gradle_task: ":app:bundleRelease",
+  aab_glob: "app/build/outputs/bundle/release/*.aab",
+  mapping: "app/build/outputs/mapping/release/mapping.txt",
+  metadata: "fastlane/metadata/android",
+  images: {},
+  release_notes: "release-notes/v%{name}",
+  draft_app: false,
+}
+
+ROOT = File.expand_path("..", __dir__)
+JSON_KEY = File.expand_path(ENV["PLAY_JSON_KEY"] || "~/.config/google-play/codeskraps-play.json")
+TRACKS = %w[internal alpha beta production].freeze
+
+skip_docs
+default_platform(:android)
+
+platform :android do
+  before_all do
+    UI.user_error!("No Play key at #{JSON_KEY}, see ~/Repos/mysystem/play/README.md") unless File.exist?(JSON_KEY)
+  end
+
+  desc "Check the service-account key"
+  lane :validate do
+    validate_play_store_json_key(json_key: JSON_KEY)
+  end
+
+  desc "Show every track and its releases (read-only)"
+  lane :status do
+    with_edit do |client|
+      client.tracks.select { |t| t.releases&.any? }.each do |track|
+        track.releases.each do |r|
+          fraction = r.user_fraction ? " #{(r.user_fraction * 100).round(1)}%" : ""
+          UI.message("#{track.track.ljust(12)} #{r.status}#{fraction}  #{r.name}  codes #{Array(r.version_codes).join(',')}")
+        end
+      end
+    end
+  end
+
+  desc "Download Play's listing, images and changelogs into APP[:metadata]"
+  lane :pull do
+    # supply won't download into an existing folder, so fetch to a scratch dir and copy over.
+    download = path("fastlane/build/play")
+    FileUtils.rm_rf(download)
+    download_from_play_store(package_name: APP[:package], json_key: JSON_KEY, metadata_path: download)
+    Dir[File.join(download, "*")].select { |d| File.directory?(d) }.each do |locale|
+      dest = File.join(path(APP[:metadata]), File.basename(locale))
+      # Graphics and notes that live elsewhere in the repo stay there: drop the copies.
+      FileUtils.rm_rf(File.join(locale, "images")) if APP[:images].any?
+      FileUtils.rm_rf(File.join(locale, "changelogs")) if APP[:release_notes]
+      # Screenshots removed on Play must go locally too.
+      FileUtils.rm_rf(File.join(dest, "images")) if File.directory?(File.join(locale, "images"))
+      FileUtils.mkdir_p(dest)
+      FileUtils.cp_r(Dir[File.join(locale, "*")], dest)
+    end
+    UI.success("Play's listing is in #{APP[:metadata]}. git diff shows where it differs from the repo.")
+  end
+
+  desc "Upload the listing text and images, no build"
+  lane :metadata do
+    upload_to_play_store(package_name: APP[:package], json_key: JSON_KEY,
+                         metadata_path: stage_metadata(listings_only: true),
+                         skip_upload_apk: true, skip_upload_aab: true, skip_upload_changelogs: true,
+                         sync_image_upload: true)
+  end
+
+  desc "Build the signed release AAB and upload it to the internal track (aab:path skips the build)"
+  lane :internal do |options|
+    aab = options[:aab] ? path(options[:aab]) : build_aab
+    code, name = aab_version(aab)
+    used = with_edit { |client| TRACKS.flat_map { |t| client.track_version_codes(t) }.map(&:to_i) }
+    UI.user_error!("versionCode #{code} is already on Play (highest: #{used.max}). Bump it first.") if used.include?(code)
+    UI.user_error!("versionCode #{code} is lower than #{used.max} already on Play.") if used.any? && code < used.max
+
+    metadata = stage_metadata(code: code, name: name)
+    UI.important("No release notes for #{code} (#{name}).") if Dir[File.join(metadata, "*", "changelogs", "#{code}.txt")].empty?
+    mapping = path(APP[:mapping])
+    upload_to_play_store(package_name: APP[:package], json_key: JSON_KEY, track: "internal",
+                         aab: aab, skip_upload_apk: true, mapping: (File.exist?(mapping) ? mapping : nil),
+                         metadata_path: metadata, release_status: APP[:draft_app] ? "draft" : "completed",
+                         skip_upload_metadata: true, skip_upload_images: true, skip_upload_screenshots: true)
+    UI.success("#{name} (#{code}) is on the internal track.")
+  end
+
+  desc "Set the listing's default language (lang:es-ES). That language's listing must exist on Play"
+  lane :default_language do |options|
+    lang = options[:lang] or UI.user_error!("Pass lang:, e.g. fastlane default_language lang:es-ES")
+    with_edit(commit: true) do |client|
+      details = client.client.get_edit_detail(APP[:package], client.current_edit.id)
+      UI.message("Default language: #{details.default_language} -> #{lang}")
+      details.default_language = lang
+      client.client.update_edit_detail(APP[:package], client.current_edit.id, details)
+    end
+    UI.success("Default listing language is now #{lang}.")
+  end
+
+  desc "Promote the newest build of a track (from:internal to:production rollout:0.1)"
+  lane :promote do |options|
+    from = options[:from] || "internal"
+    to = options[:to] || "production"
+    code = options[:code] || with_edit { |client| client.track_version_codes(from).map(&:to_i).max }
+    UI.user_error!("Nothing on the #{from} track.") unless code
+    rollout = to == "production" && !APP[:draft_app] ? (options[:rollout] || "0.1").to_s : nil
+    status = if APP[:draft_app] then "draft"
+             elsif rollout && rollout.to_f < 1 then "inProgress"
+             else "completed"
+             end
+    upload_to_play_store(package_name: APP[:package], json_key: JSON_KEY,
+                         track: from, track_promote_to: to, version_code: code.to_i,
+                         rollout: rollout, release_status: status,
+                         skip_upload_apk: true, skip_upload_aab: true, skip_upload_metadata: true,
+                         skip_upload_changelogs: true, skip_upload_images: true, skip_upload_screenshots: true)
+    UI.success("#{code} promoted from #{from} to #{to}#{rollout ? " at #{(rollout.to_f * 100).round(1)}%" : ''}.")
+  end
+end
+
+def path(relative)
+  File.expand_path(relative, ROOT)
+end
+
+# Runs the block inside an edit. The edit is thrown away unless commit: is true.
+def with_edit(commit: false)
+  require "supply"
+  Supply.config = FastlaneCore::Configuration.create(Supply::Options.available_options,
+                                                     package_name: APP[:package], json_key: JSON_KEY)
+  client = Supply::Client.make_from_config
+  client.begin_edit(package_name: APP[:package])
+  result = yield client
+  client.commit_current_edit! if commit
+  result
+ensure
+  (client.abort_current_edit if client&.current_edit) rescue nil
+end
+
+def build_aab
+  # Gradle signs release builds from keystore.properties (app/build.gradle.kts) and silently
+  # leaves them unsigned without it, so check first.
+  UI.user_error!("No keystore.properties in #{ROOT}, see keystore.properties.example.") unless File.exist?(path("keystore.properties"))
+  FileUtils.rm_f(Dir[path(APP[:aab_glob])])
+  gradle(task: APP[:gradle_task], project_dir: ROOT)
+  aab = Dir[path(APP[:aab_glob])].max_by { |f| File.mtime(f) }
+  UI.user_error!("No AAB matching #{APP[:aab_glob]} after the build.") unless aab
+  signer = sh("keytool", "-printcert", "-jarfile", aab, log: false)[/SHA256: ([0-9A-F:]+)/, 1]
+  UI.user_error!("#{File.basename(aab)} is not signed.") unless signer
+  UI.message("Signed by upload key SHA256 #{signer}")
+  aab
+end
+
+def aab_version(aab)
+  manifest = sh("bundletool", "dump", "manifest", "--bundle", aab, log: false)
+  code = manifest[/android:versionCode="(\d+)"/, 1]
+  name = manifest[/android:versionName="([^"]+)"/, 1]
+  UI.user_error!("Could not read the version from #{aab}") unless code
+  [code.to_i, name]
+end
+
+# Copies APP[:metadata] to a scratch dir and lays the external images and release notes
+# over it, so supply sees one tree. listings_only: drops locales without listing text (supply
+# would save an empty listing for them). Returns that dir.
+def stage_metadata(code: nil, name: nil, listings_only: false)
+  staged = path("fastlane/build/metadata")
+  FileUtils.rm_rf(staged)
+  FileUtils.mkdir_p(staged)
+  FileUtils.cp_r(Dir[File.join(path(APP[:metadata]), "*")].select { |d| File.directory?(d) }, staged)
+
+  APP[:images].each do |locale, images|
+    images.each do |kind, src|
+      dest = File.join(staged, locale, "images")
+      FileUtils.mkdir_p(dest)
+      if File.directory?(path(src))
+        FileUtils.mkdir_p(File.join(dest, kind))
+        FileUtils.cp(Dir[File.join(path(src), "*.{png,jpg,jpeg}")].sort, File.join(dest, kind))
+      else
+        FileUtils.cp(path(src), File.join(dest, "#{kind}#{File.extname(src)}"))
+      end
+    end
+  end
+
+  if APP[:release_notes] && code
+    notes = path(format(APP[:release_notes], name: name, code: code))
+    UI.user_error!("No release notes dir #{notes}") unless File.directory?(notes)
+    Dir[File.join(notes, "*.txt")].each do |file|
+      locale = File.basename(file, ".txt")
+      next unless File.directory?(File.join(staged, locale))
+      FileUtils.mkdir_p(File.join(staged, locale, "changelogs"))
+      FileUtils.cp(file, File.join(staged, locale, "changelogs", "#{code}.txt"))
+    end
+  end
+
+  if listings_only
+    Dir[File.join(staged, "*")].reject { |d| File.exist?(File.join(d, "title.txt")) }.each { |d| FileUtils.rm_rf(d) }
+  end
+  staged
+end
+
+# App Store lanes (fastlane ios …), for apps that also ship on iOS: ~/Repos/mysystem/appstore/Fastfile
+import(File.join(__dir__, "AppStoreFastfile")) if File.exist?(File.join(__dir__, "AppStoreFastfile"))

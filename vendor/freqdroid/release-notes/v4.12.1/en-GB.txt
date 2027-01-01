@@ -1,0 +1,3 @@
+• Stats: Best trade and Worst trade are now the ones that made and lost the most money, instead of the highest and lowest percentage. With several bots, Best pair works the same way.
+• Tablets and wide windows: a bot's name and buttons share one row with its chart's, leaving more room for the chart and trades.
+• Tablets and wide windows: Settings is in the side bar, under Stats.

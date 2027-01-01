@@ -1,0 +1,4 @@
+• A bot added while it couldn't be reached now gets its closed trades as soon as it answers, instead of showing none for up to 15 minutes
+• Widget: each pair shows its percentage first, then the amount, as on a position card
+• Bot screen: Position Distribution shows when shorts are allowed, At stoploss on futures
+• Stats: swipe past the last page to get back to the first, and the other way

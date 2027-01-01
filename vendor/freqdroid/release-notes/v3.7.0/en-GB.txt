@@ -1,0 +1,7 @@
+More ways to read the chart
+
+• Pick a chart type from the chart's top bar: candles, hollow candles, Heikin-Ashi, bars, line or area, with a log price scale switch
+• Chart times follow your phone's time zone, or UTC if you prefer (Settings → Chart)
+• The time axis shows round times, and days and months on daily charts; the crosshair shows the date
+• Double-tap the price axis to fit the prices again
+• Indicator pane values are coloured like their lines

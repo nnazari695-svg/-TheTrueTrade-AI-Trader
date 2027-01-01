@@ -1,0 +1,15 @@
+CREATE TABLE tradeOrderEntity (
+    bot_id INTEGER NOT NULL,
+    trade_id INTEGER NOT NULL,
+    order_id TEXT NOT NULL,
+    pair TEXT NOT NULL,
+    is_short INTEGER NOT NULL DEFAULT 0,
+    side TEXT NOT NULL,
+    amount REAL NOT NULL,
+    safe_price REAL NOT NULL,
+    order_timestamp INTEGER,
+    order_tag TEXT,
+    PRIMARY KEY (bot_id, trade_id, order_id)
+);
+
+CREATE INDEX idx_trade_order_bot_ts ON tradeOrderEntity(bot_id, order_timestamp DESC);

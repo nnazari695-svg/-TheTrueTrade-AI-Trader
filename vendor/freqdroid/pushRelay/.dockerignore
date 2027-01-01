@@ -1,0 +1,13 @@
+data/
+secrets/
+__pycache__/
+*.pyc
+.venv/
+.git/
+nginx/
+.env
+tests/
+requirements-dev.txt
+.pytest_cache/
+.env.example
+scripts/

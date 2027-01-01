@@ -1,0 +1,3 @@
+-- A bot gets an optional colour ("#RRGGBB"; NULL is the theme's primary colour), which the
+-- Pairs tab's bot badges use.
+ALTER TABLE botEntity ADD COLUMN color TEXT;

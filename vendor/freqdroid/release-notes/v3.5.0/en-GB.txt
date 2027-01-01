@@ -1,0 +1,6 @@
+Chart improvements and fixes
+• Charts also mark each buy and sell at the exact price it filled
+• The chart crosshair keeps following your finger when the chart reloads, and goes away when you let go
+• The price at the top of the chart is readable in light theme
+• A newly added bot shows its closed trades and Overview stats straight away
+• Trade details show coin amounts below 1 (such as 0.0414 ETH) instead of 0

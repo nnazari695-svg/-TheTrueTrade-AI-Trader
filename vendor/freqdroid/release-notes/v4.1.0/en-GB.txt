@@ -1,0 +1,11 @@
+• Give each bot its own colour.
+• Trade times in your time zone or UTC.
+• Logs show their bot, auto-load and go to the end.
+• Charts and chips stay as you left them.
+• Swipe between Stats pages.
+• Trade actions are buttons; confirmations slide up.
+• Pairs lists positions first, then open orders.
+• Equity shows the starting balance; Cumulative a 0 line.
+• Bot screen stats match FreqTrade's.
+• Profit's days follow UTC, as FreqTrade's do.
+• Loading robot shows in light theme.

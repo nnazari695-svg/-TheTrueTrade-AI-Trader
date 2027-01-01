@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 11 and lower. Unused while allowBackup="false"; kept so that switching
+    backup back on can't ship the database or Keystore-encrypted prefs.
+    Keep in sync with data_extraction_rules.xml.
+-->
+<full-backup-content>
+    <exclude domain="database" path="freqdroid.db" />
+    <exclude domain="database" path="freqdroid.db-wal" />
+    <exclude domain="database" path="freqdroid.db-shm" />
+    <exclude domain="database" path="freqdroid.db-journal" />
+    <exclude domain="sharedpref" path="freqdroid_secrets.xml" />
+    <exclude domain="sharedpref" path="freqdroid_fcm.xml" />
+</full-backup-content>

@@ -1,0 +1,32 @@
+{{- with .Params.notifications }}
+<section id="notifications">
+  <div class="container">
+    <div class="notif-grid">
+      <div>
+        <span class="kicker">Notifications</span>
+        <h2>{{ .title }}</h2>
+        <p>{{ .text }}</p>
+        <ul class="ticks">
+          {{- range .points }}
+          <li>{{ . }}</li>
+          {{- end }}
+        </ul>
+        <p class="more">
+          <a class="link-arrow" href="/notifications/ntfy/">Set up ntfy →</a>
+          <a class="link-arrow" href="/notifications/fcm/">Set up the push relay →</a>
+        </p>
+      </div>
+      <div class="notif-flow" aria-hidden="true">
+        <div class="flow-step"><span class="label">FreqTrade bot</span>Trade filled, webhook fires</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-branch">
+          <div class="flow-step"><span class="label">Your ntfy server</span>Posted to your topic</div>
+          <div class="flow-step"><span class="label">push.freqdroid.com</span>Encrypted to your phone, sent through Firebase</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-step"><span class="label">FreqDroid</span>On your phone; tap it to open the trade</div>
+      </div>
+    </div>
+  </div>
+</section>
+{{- end }}

@@ -1,0 +1,23 @@
+{{- /* The ways to get FreqDroid, for the hero and the call to action.
+       Call with (dict "from" "hero"): "from" goes into the web events, as on the Web app page.
+       The App Store badge links only once site.Params.stores.appStoreLive is true (hugo.toml). */ -}}
+{{- $s := site.Params.stores -}}
+<div class="badges">
+  <a href="{{ $s.play }}" class="badge-play" title="Get it on Google Play" data-umami-event="play-store-click" data-umami-event-from="{{ .from }}">
+    <img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" width="216" height="84">
+  </a>
+  {{- if $s.appStoreLive }}
+  <a href="{{ $s.appStore }}" class="badge-apple" title="Download on the App Store" data-umami-event="app-store-click" data-umami-event-from="{{ .from }}">
+    <img src="https://tools.applemarketingtools.com/api/badges/download-on-the-app-store/black/en-us" alt="Download on the App Store" width="150" height="50">
+  </a>
+  {{- end }}
+  <a href="{{ $s.webApp }}" class="badge-web" data-umami-event="web-app-open" data-umami-event-from="{{ .from }}">
+    {{ partial "icon.html" "globe" }}<span><small>Open in your</small>Browser</span>
+  </a>
+  <a href="{{ $s.desktop }}" class="badge-web" data-umami-event="desktop-download" data-umami-event-from="{{ .from }}">
+    {{ partial "icon.html" "desktop" }}<span><small>Download for</small>Desktop</span>
+  </a>
+</div>
+{{- if not $s.appStoreLive }}
+<p class="badge-note">{{ partial "icon.html" "apple" }}iPhone and iPad: coming soon to the App Store · <a href="/get/">All the ways to get it</a></p>
+{{- end }}

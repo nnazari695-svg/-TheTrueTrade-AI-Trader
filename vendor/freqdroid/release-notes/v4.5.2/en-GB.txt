@@ -1,0 +1,2 @@
+• Back and opening a screen are instant again, without the fade.
+• Opening Notifications from the bell clears them from the system tray again.

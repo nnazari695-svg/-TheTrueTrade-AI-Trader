@@ -1,0 +1,37 @@
+{{- /* The notification guides: a sidebar with every guide and this page's sections, then the
+       guide itself, which carries its own # heading. Same width as the home page. */ -}}
+{{- $section := site.GetPage "/notifications" -}}
+{{- $guides := slice $section -}}
+{{- range $section.Pages.ByWeight }}{{ $guides = $guides | append . }}{{ end -}}
+{{- $current := . -}}
+<div class="container docs">
+  <aside class="docs-nav" aria-label="Notification guides">
+    <p class="docs-nav-title">Notifications</p>
+    <ul class="docs-guides">
+      {{- range $guides }}
+      <li><a href="{{ .RelPermalink }}"{{ if eq .RelPermalink $current.RelPermalink }} class="active" aria-current="page"{{ end }}>{{ .LinkTitle }}</a></li>
+      {{- end }}
+    </ul>
+    {{- with .TableOfContents }}
+    {{- if ne . `<nav id="TableOfContents"></nav>` }}
+    <div class="docs-toc">
+      <p class="docs-nav-title">On this page</p>
+      {{ . }}
+    </div>
+    {{- end }}
+    {{- end }}
+  </aside>
+  <article class="prose docs-body">
+    {{ .Content }}
+    {{- $i := 0 -}}
+    {{- range $n, $g := $guides }}{{ if eq $g.RelPermalink $current.RelPermalink }}{{ $i = $n }}{{ end }}{{ end -}}
+    <nav class="docs-pager" aria-label="Next and previous guide">
+      {{- if gt $i 0 }}{{ with index $guides (sub $i 1) }}
+      <a class="docs-pager-prev" href="{{ .RelPermalink }}"><span>Previous</span>{{ .LinkTitle }}</a>
+      {{- end }}{{ else }}<span></span>{{ end }}
+      {{- if lt $i (sub (len $guides) 1) }}{{ with index $guides (add $i 1) }}
+      <a class="docs-pager-next" href="{{ .RelPermalink }}"><span>Next</span>{{ .LinkTitle }}</a>
+      {{- end }}{{ end }}
+    </nav>
+  </article>
+</div>

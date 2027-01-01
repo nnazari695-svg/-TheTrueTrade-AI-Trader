@@ -1,0 +1,24 @@
+{{- with .Params.hero }}
+{{- $live := site.Params.stores.appStoreLive }}
+<section class="hero">
+  <div class="container">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <span class="kicker">{{ if and $live .eyebrowLive }}{{ .eyebrowLive }}{{ else }}{{ .eyebrow }}{{ end }}</span>
+        <h1>{{ .title | safeHTML }} <span class="accent">{{ .titleAccent }}</span></h1>
+        <p class="subtitle">{{ .subtitle }}</p>
+        {{ partial "badges.html" (dict "from" "hero") }}
+      </div>
+      <div class="hero-shots">
+        {{ partial "browser.html" (dict "image" "/shots/web-workspace.webp" "alt" "The web app in a browser: the demo bot's workspace with its summary, a candle chart with indicators, and its open positions" "url" "freqdroid.com/app" "priority" true) }}
+        <div class="phone"><img src="/shots/bot-comparison.webp" alt="Bots tab on a phone: a summary across bots and a card per bot" width="720" height="1560" fetchpriority="high"></div>
+      </div>
+    </div>
+    <div class="highlights">
+      {{- range .highlights }}
+      <div class="highlight">{{ partial "icon.html" .icon }}<span>{{ .text }}</span></div>
+      {{- end }}
+    </div>
+  </div>
+</section>
+{{- end }}

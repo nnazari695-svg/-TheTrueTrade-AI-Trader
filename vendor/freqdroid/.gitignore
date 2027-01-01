@@ -1,0 +1,36 @@
+*.iml
+.kotlin
+.gradle
+**/build/
+xcuserdata
+!src/**/build/
+local.properties
+.idea
+.DS_Store
+captures
+.externalNativeBuild
+.cxx
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+!*.xcodeproj/xcshareddata/
+!*.xcodeproj/project.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+**/xcshareddata/WorkspaceSettings.xcsettings
+node_modules/
+.claude/
+website/public/
+website/resources/
+app/release/
+
+# fastlane (Google Play) — signing stays local
+keystore.properties
+# GlitchTip DSN (see secrets.properties.example)
+secrets.properties
+# Release R8 mappings archived by :app:uploadReleaseMapping are under app/release/ (ignored above)
+fastlane/build/
+fastlane/report.xml
+fastlane/README.md
+testBot/.data*/
+
+# Conveyor's desktop packages and download site (conveyor make site)
+/output/

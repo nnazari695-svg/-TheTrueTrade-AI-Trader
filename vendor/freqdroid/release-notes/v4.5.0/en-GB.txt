@@ -1,0 +1,9 @@
+• Tablets: side rail, lists beside details, bot workspace.
+• New: FreqDroid in your browser: freqdroid.com/web
+• Chart: zoom kept per bot; works with a mouse.
+• Chart: resting orders always shown, pinned off-screen.
+• Stats: Performance, Profit over time update on close.
+• A dot shows whether a bot answers.
+• Trade details: saved copy if bot is down; Strategy data folds.
+• Grouped notifications share one setting.
+• Bot screen: Balance and legend fixed.

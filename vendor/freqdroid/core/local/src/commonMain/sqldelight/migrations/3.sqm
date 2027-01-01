@@ -1,0 +1,6 @@
+CREATE TABLE plotConfigEntity (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    main_plot TEXT NOT NULL DEFAULT '{}',
+    subplots TEXT NOT NULL DEFAULT '{}'
+);

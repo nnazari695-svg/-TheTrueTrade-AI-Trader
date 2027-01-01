@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>aps-environment</key>
+	<string>development</string>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.codeskraps.freqdroid</string>
+	</array>
+	<key>keychain-access-groups</key>
+	<array>
+		<!-- First: the default group for items saved without one (bot credentials), as before. -->
+		<string>$(AppIdentifierPrefix)com.codeskraps.freqdroid</string>
+		<!-- Shared with the Notification Service Extension: the push relay key pair (PushKeys.swift). -->
+		<string>$(AppIdentifierPrefix)com.codeskraps.freqdroid.shared</string>
+	</array>
+</dict>
+</plist>

@@ -1,0 +1,19 @@
+{{- with .Params.howItWorks }}
+<section id="how-it-works">
+  <div class="container">
+    <div class="section-head">
+      <span class="kicker">Setup</span>
+      <h2>{{ .title }}</h2>
+      <p>{{ .text }}</p>
+    </div>
+    <div class="steps">
+      {{- range .steps }}
+      <div class="step">
+        <h3>{{ .title }}</h3>
+        <p>{{ .text | safeHTML }}</p>
+      </div>
+      {{- end }}
+    </div>
+  </div>
+</section>
+{{- end }}

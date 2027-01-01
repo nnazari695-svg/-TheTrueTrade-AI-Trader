@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">FreqDroid</string>
+    <string name="widget_description">Profit, open trades and balance of one bot or all of them.</string>
+    <string name="widget_loading">Loading…</string>
+</resources>

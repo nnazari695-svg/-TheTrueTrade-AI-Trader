@@ -1,0 +1,9 @@
+• New: FreqDroid on iPad, with lists beside details and a bot workspace.
+• Chart: resting orders always shown, pinned off-screen.
+• Chart: zoom kept per bot.
+• Screens open up to date.
+• Stats: Performance, Profit over time update on close.
+• Bot screen: Balance and legend fixed.
+• A dot shows whether a bot answers.
+• Trade details: saved copy if bot is down; Strategy data folds.
+• New: FreqDroid in your browser: freqdroid.com/web

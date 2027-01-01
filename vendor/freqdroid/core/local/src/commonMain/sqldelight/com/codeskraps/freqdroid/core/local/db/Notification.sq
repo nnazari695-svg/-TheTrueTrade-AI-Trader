@@ -1,0 +1,43 @@
+CREATE TABLE notificationEntity (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    ntfy_id TEXT NOT NULL,
+    bot_name TEXT NOT NULL,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    priority INTEGER NOT NULL DEFAULT 3,
+    received_at INTEGER NOT NULL,
+    is_read INTEGER NOT NULL DEFAULT 0,
+    -- FreqTrade's event type (entry, exit_fill, ...); NULL when the webhook sent none.
+    type TEXT
+);
+
+CREATE UNIQUE INDEX idx_notification_ntfy_id ON notificationEntity(ntfy_id);
+
+-- One bot or all (NULL), and only the shown types: those in :shownTypes, plus untyped or
+-- unknown ones (not in :knownTypes) when :showOther is 1.
+selectPaged:
+SELECT * FROM notificationEntity
+WHERE (:botName IS NULL OR bot_name = :botName)
+  AND (type IN :shownTypes OR (:showOther = 1 AND (type IS NULL OR type NOT IN :knownTypes)))
+ORDER BY received_at DESC
+LIMIT :limit OFFSET :offset;
+
+-- The types stored (NULL included), for the type filter's choices.
+selectTypes:
+SELECT DISTINCT type FROM notificationEntity;
+
+unreadCount:
+SELECT COUNT(*) FROM notificationEntity WHERE is_read = 0;
+
+insert:
+INSERT OR IGNORE INTO notificationEntity(ntfy_id, bot_name, title, message, topic, priority, received_at, is_read, type)
+VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?);
+
+markAllRead:
+UPDATE notificationEntity SET is_read = 1 WHERE is_read = 0;
+
+pruneOld:
+DELETE FROM notificationEntity WHERE id NOT IN (
+    SELECT id FROM notificationEntity ORDER BY received_at DESC LIMIT ?
+);

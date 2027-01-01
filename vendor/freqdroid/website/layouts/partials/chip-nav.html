@@ -1,0 +1,8 @@
+{{- /* Sticky chips that jump to a page's sections: a slice of dicts with id and nav (Features, Screenshots). */ -}}
+<nav class="chip-nav" aria-label="On this page">
+  <div class="chip-row">
+    {{- range . }}
+    <a href="#{{ .id }}">{{ .nav }}</a>
+    {{- end }}
+  </div>
+</nav>

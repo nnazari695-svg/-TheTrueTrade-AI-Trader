@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: a "DEV" band across the launcher icon, in the app's highlight colour
+     (Primary300, the dark theme's primary) with Primary900 text. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#2EE0FF"
+        android:pathData="M0,70h108v14h-108z" />
+    <group android:translateX="0.2"
+        android:translateY="2">
+        <!-- D -->
+        <path
+            android:pathData="M43.4,71.9V78.1H45.5A3.1,3.1 0,0 0,45.5 71.9Z"
+            android:strokeWidth="1.8"
+            android:strokeColor="#001A1F"
+            android:strokeLineJoin="miter" />
+        <!-- E -->
+        <path
+            android:pathData="M56,71.9H51.9V78.1H56M51.9,75H55.2"
+            android:strokeWidth="1.8"
+            android:strokeColor="#001A1F"
+            android:strokeLineJoin="miter" />
+        <!-- V -->
+        <path
+            android:pathData="M58.2,71.6L61.3,78.5L64.4,71.6"
+            android:strokeWidth="1.8"
+            android:strokeColor="#001A1F"
+            android:strokeLineJoin="miter" />
+    </group>
+</vector>

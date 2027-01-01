@@ -1,0 +1,15 @@
+// The iOS app. PRODUCT_NAME is the bundle and Swift module name; the home-screen name is
+// INFOPLIST_KEY_CFBundleDisplayName.
+TEAM_ID=7NS72XPVSX
+
+PRODUCT_NAME=FreqDroid
+INFOPLIST_KEY_CFBundleDisplayName=FreqDroid
+PRODUCT_BUNDLE_IDENTIFIER=com.codeskraps.freqdroid
+
+// The Kotlin framework is built for arm64 only (iosArm64, iosSimulatorArm64).
+EXCLUDED_ARCHS[sdk=iphonesimulator*]=x86_64
+
+// Keep MARKETING_VERSION equal to versionName and CURRENT_PROJECT_VERSION to versionCode
+// (buildSrc ConfigData.kt); ./gradlew :app:syncVersionToIos writes them.
+CURRENT_PROJECT_VERSION=61
+MARKETING_VERSION=5.2.0

@@ -1,0 +1,172 @@
+CREATE TABLE tradeEntity (
+    bot_id INTEGER NOT NULL,
+    trade_id INTEGER NOT NULL,
+    pair TEXT NOT NULL,
+    stake_amount REAL NOT NULL,
+    amount REAL NOT NULL,
+    open_date TEXT NOT NULL,
+    close_date TEXT,
+    open_rate REAL NOT NULL,
+    close_rate REAL,
+    profit_abs REAL NOT NULL DEFAULT 0.0,
+    profit_ratio REAL NOT NULL DEFAULT 0.0,
+    is_open INTEGER NOT NULL DEFAULT 0,
+    leverage REAL,
+    is_short INTEGER NOT NULL DEFAULT 0,
+    enter_tag TEXT,
+    exit_reason TEXT,
+    fee_open_cost REAL,
+    fee_open_currency TEXT,
+    fee_close_cost REAL,
+    fee_close_currency TEXT,
+    funding_fees REAL,
+    max_rate REAL,
+    min_rate REAL,
+    PRIMARY KEY (bot_id, trade_id)
+);
+
+insertOrReplace:
+INSERT OR REPLACE INTO tradeEntity(
+    bot_id, trade_id, pair, stake_amount, amount, open_date, close_date,
+    open_rate, close_rate, profit_abs, profit_ratio, is_open,
+    leverage, is_short, enter_tag, exit_reason,
+    fee_open_cost, fee_open_currency, fee_close_cost, fee_close_currency, funding_fees,
+    max_rate, min_rate
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- Fees per bot, direction and fee currency (kind 'fee'), and funding per bot and direction
+-- (kind 'funding', stake currency), over every cached trade, open ones included.
+selectFeeTotals:
+SELECT bot_id, is_short, kind, currency, SUM(cost) AS total FROM (
+    SELECT bot_id, is_short, 'fee' AS kind, fee_open_currency AS currency, fee_open_cost AS cost
+    FROM tradeEntity WHERE fee_open_cost IS NOT NULL
+    UNION ALL
+    SELECT bot_id, is_short, 'fee', fee_close_currency, fee_close_cost
+    FROM tradeEntity WHERE fee_close_cost IS NOT NULL
+    UNION ALL
+    SELECT bot_id, is_short, 'funding', NULL, funding_fees
+    FROM tradeEntity WHERE funding_fees IS NOT NULL AND funding_fees != 0
+)
+GROUP BY bot_id, is_short, kind, currency;
+
+-- Closed trades' count and total open time (seconds) per bot, direction and outcome, split
+-- as FreqTrade's /stats does: profit above zero wins, below loses, zero is a draw.
+selectDurationStats:
+SELECT bot_id, is_short,
+    CASE WHEN profit_ratio > 0 THEN 'win' WHEN profit_ratio < 0 THEN 'loss' ELSE 'draw' END AS outcome,
+    COUNT(*) AS trade_count,
+    TOTAL(CAST(strftime('%s', substr(close_date, 1, 19)) AS INTEGER)
+        - CAST(strftime('%s', substr(open_date, 1, 19)) AS INTEGER)) AS total_seconds
+FROM tradeEntity
+WHERE is_open = 0 AND close_date IS NOT NULL
+    AND strftime('%s', substr(close_date, 1, 19)) IS NOT NULL AND strftime('%s', substr(open_date, 1, 19)) IS NOT NULL
+GROUP BY bot_id, is_short, outcome;
+
+selectOpen:
+SELECT tradeEntity.* FROM tradeEntity
+INNER JOIN botEntity ON tradeEntity.bot_id = botEntity.id
+WHERE tradeEntity.is_open = 1 AND botEntity.is_enabled = 1
+ORDER BY botEntity.sort_order ASC, botEntity.id ASC, tradeEntity.open_date ASC;
+
+selectClosed:
+SELECT tradeEntity.* FROM tradeEntity
+INNER JOIN botEntity ON tradeEntity.bot_id = botEntity.id
+WHERE tradeEntity.is_open = 0 AND botEntity.is_enabled = 1
+ORDER BY tradeEntity.trade_id DESC;
+
+selectClosedSince:
+SELECT tradeEntity.* FROM tradeEntity
+INNER JOIN botEntity ON tradeEntity.bot_id = botEntity.id
+WHERE tradeEntity.is_open = 0 AND botEntity.is_enabled = 1 AND tradeEntity.close_date >= ?
+ORDER BY tradeEntity.close_date DESC;
+
+countClosedByBotId:
+SELECT COUNT(*) FROM tradeEntity WHERE bot_id = ? AND is_open = 0;
+
+selectMaxTradeIdForBot:
+SELECT MAX(trade_id) FROM tradeEntity WHERE bot_id = ? AND is_open = 0;
+
+selectByBotAndPair:
+SELECT * FROM tradeEntity
+WHERE bot_id = ? AND pair = ?
+ORDER BY trade_id ASC;
+
+selectByBotAndTradeId:
+SELECT * FROM tradeEntity WHERE bot_id = ? AND trade_id = ?;
+
+selectClosedByBotPaged:
+SELECT * FROM tradeEntity
+WHERE bot_id = ? AND is_open = 0
+ORDER BY close_date DESC, trade_id DESC
+LIMIT ? OFFSET ?;
+
+selectClosedAllBotsPaged:
+SELECT tradeEntity.* FROM tradeEntity
+INNER JOIN botEntity ON tradeEntity.bot_id = botEntity.id
+WHERE tradeEntity.is_open = 0 AND botEntity.is_enabled = 1
+ORDER BY tradeEntity.close_date DESC, tradeEntity.bot_id DESC, tradeEntity.trade_id DESC
+LIMIT ? OFFSET ?;
+
+countClosedAllBots:
+SELECT COUNT(*) FROM tradeEntity
+INNER JOIN botEntity ON tradeEntity.bot_id = botEntity.id
+WHERE tradeEntity.is_open = 0 AND botEntity.is_enabled = 1;
+
+deleteByBotId:
+DELETE FROM tradeEntity WHERE bot_id = ?;
+
+selectOpenTradeIdsForBot:
+SELECT trade_id FROM tradeEntity WHERE bot_id = ? AND is_open = 1;
+
+deleteAllOpenForBot:
+DELETE FROM tradeEntity WHERE bot_id = ? AND is_open = 1;
+
+deleteStaleOpenForBot:
+DELETE FROM tradeEntity
+WHERE bot_id = ? AND is_open = 1 AND trade_id NOT IN ?;
+
+CREATE TABLE tradeOrderEntity (
+    bot_id INTEGER NOT NULL,
+    trade_id INTEGER NOT NULL,
+    order_id TEXT NOT NULL,
+    pair TEXT NOT NULL,
+    is_short INTEGER NOT NULL DEFAULT 0,
+    side TEXT NOT NULL,
+    amount REAL NOT NULL,
+    safe_price REAL NOT NULL,
+    order_timestamp INTEGER,
+    order_tag TEXT,
+    PRIMARY KEY (bot_id, trade_id, order_id)
+);
+
+CREATE INDEX idx_trade_order_bot_ts ON tradeOrderEntity(bot_id, order_timestamp DESC);
+
+insertOrReplaceOrder:
+INSERT OR REPLACE INTO tradeOrderEntity(
+    bot_id, trade_id, order_id, pair, is_short, side, amount, safe_price, order_timestamp, order_tag
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectRecentOrdersForBot:
+SELECT * FROM tradeOrderEntity
+WHERE bot_id = ?
+ORDER BY order_timestamp DESC, trade_id DESC, order_id DESC
+LIMIT ?;
+
+selectOrdersForTrade:
+SELECT * FROM tradeOrderEntity
+WHERE bot_id = ? AND trade_id = ?
+ORDER BY order_timestamp ASC, order_id ASC;
+
+-- The fills of the enabled bots' open (1) or closed (0) trades, each trade's in order.
+selectOrdersOfTrades:
+SELECT tradeOrderEntity.* FROM tradeOrderEntity
+INNER JOIN tradeEntity ON tradeOrderEntity.bot_id = tradeEntity.bot_id AND tradeOrderEntity.trade_id = tradeEntity.trade_id
+INNER JOIN botEntity ON tradeEntity.bot_id = botEntity.id
+WHERE tradeEntity.is_open = ? AND botEntity.is_enabled = 1
+ORDER BY tradeOrderEntity.bot_id, tradeOrderEntity.trade_id, tradeOrderEntity.order_timestamp ASC, tradeOrderEntity.order_id ASC;
+
+deleteOrdersByBotId:
+DELETE FROM tradeOrderEntity WHERE bot_id = ?;
+
+deleteOrdersForTrade:
+DELETE FROM tradeOrderEntity WHERE bot_id = ? AND trade_id = ?;

@@ -1,0 +1,3 @@
+• Live notifications: fixed a crash on Android 15 and later after several hours in the background.
+• Stats: Summary's Days card shows your average day, next to the best and worst.
+• Stats: best, worst and average trades and days all show the percentage and the amount, and Long / Short picks its best and worst trade by percentage, as the other pages.

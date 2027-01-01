@@ -1,0 +1,52 @@
+-- Saved plot configs (templates), per bot. bot_id NULL: saved before templates were per bot,
+-- offered on every bot. NULLs are distinct in UNIQUE, so saveTemplate looks the name up first.
+CREATE TABLE plotConfigEntity (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    bot_id INTEGER,
+    name TEXT NOT NULL,
+    main_plot TEXT NOT NULL DEFAULT '{}',
+    subplots TEXT NOT NULL DEFAULT '{}',
+    UNIQUE(bot_id, name)
+);
+
+-- The indicators each bot's chart shows now, kept across launches.
+CREATE TABLE chartPlotEntity (
+    bot_id INTEGER NOT NULL PRIMARY KEY,
+    main_plot TEXT NOT NULL DEFAULT '{}',
+    subplots TEXT NOT NULL DEFAULT '{}'
+);
+
+selectTemplates:
+SELECT * FROM plotConfigEntity
+WHERE bot_id = :botId OR bot_id IS NULL
+ORDER BY name COLLATE NOCASE ASC, bot_id IS NULL;
+
+selectById:
+SELECT * FROM plotConfigEntity WHERE id = ?;
+
+selectIdByBotAndName:
+SELECT id FROM plotConfigEntity WHERE bot_id = ? AND name = ?;
+
+insert:
+INSERT INTO plotConfigEntity(bot_id, name, main_plot, subplots) VALUES (?, ?, ?, ?);
+
+update:
+UPDATE plotConfigEntity SET main_plot = ?, subplots = ? WHERE id = ?;
+
+deleteById:
+DELETE FROM plotConfigEntity WHERE id = ?;
+
+deleteByBotId:
+DELETE FROM plotConfigEntity WHERE bot_id = ?;
+
+lastInsertRowId:
+SELECT last_insert_rowid();
+
+selectChartPlot:
+SELECT * FROM chartPlotEntity WHERE bot_id = ?;
+
+upsertChartPlot:
+INSERT OR REPLACE INTO chartPlotEntity(bot_id, main_plot, subplots) VALUES (?, ?, ?);
+
+deleteChartPlotByBotId:
+DELETE FROM chartPlotEntity WHERE bot_id = ?;

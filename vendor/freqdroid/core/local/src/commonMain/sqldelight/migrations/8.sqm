@@ -1,0 +1,24 @@
+-- Plot configs become per bot: templates get a bot_id (NULL for the existing ones, offered on
+-- every bot) and a name is unique per bot. The table is rebuilt to change the UNIQUE.
+CREATE TABLE plotConfigEntity_new (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    bot_id INTEGER,
+    name TEXT NOT NULL,
+    main_plot TEXT NOT NULL DEFAULT '{}',
+    subplots TEXT NOT NULL DEFAULT '{}',
+    UNIQUE(bot_id, name)
+);
+
+INSERT INTO plotConfigEntity_new(id, bot_id, name, main_plot, subplots)
+SELECT id, NULL, name, main_plot, subplots FROM plotConfigEntity;
+
+DROP TABLE plotConfigEntity;
+ALTER TABLE plotConfigEntity_new RENAME TO plotConfigEntity;
+
+-- Each bot's chart keeps the indicators it shows (the app seeds it from the plot config that
+-- was selected for every chart, 'selected_plot_config_id').
+CREATE TABLE chartPlotEntity (
+    bot_id INTEGER NOT NULL PRIMARY KEY,
+    main_plot TEXT NOT NULL DEFAULT '{}',
+    subplots TEXT NOT NULL DEFAULT '{}'
+);

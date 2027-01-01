@@ -1,0 +1,11 @@
+Every bot on one dashboard: totals per stake currency and a card per bot
+A workspace per bot: summary, candle chart and trades side by side
+Force entries and exits, cancel orders, start and stop the bot
+Candle charts with your strategy's indicators, signals and fills, two at once on different timeframes
+Alerts for closed trades, locks and bot problems, from the tray
+Stats: profit calendar, equity, performance, long against short
+Backtests: run them on your FreqTrade server, compare them, match them with a bot's trades
+No CORS to set up: talks to your bots directly
+Passwords protected by Windows Credential Manager, optional PIN
+Light and dark themes, your accent colour, a colour per bot
+Open source (MIT), no accounts, no advertising

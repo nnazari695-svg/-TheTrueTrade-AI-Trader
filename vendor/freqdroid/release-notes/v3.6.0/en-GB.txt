@@ -1,0 +1,5 @@
+More control over charts
+• Choose where the chart marks buys and sells in Settings: at the fill price, beside the candle, or not at all
+• Resize a chart's indicator panes by dragging their top bar. They keep their size until you change the plot config's indicator panes
+• Chart trade labels no longer cover the buy and sell markers or each other, and a trade's first buy is labelled "entry" instead of "open"
+• Indicator pane values no longer overlap where two panes meet
