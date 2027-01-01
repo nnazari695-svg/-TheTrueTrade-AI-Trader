@@ -37,7 +37,9 @@ jobs:
           test -s "$RUNNER_TEMP/freqdroid.tar.gz"
           mkdir -p "$RUNNER_TEMP/freqdroid-src"
           tar -xzf "$RUNNER_TEMP/freqdroid.tar.gz" -C "$RUNNER_TEMP/freqdroid-src"
-          ROOT="$(find "$RUNNER_TEMP/freqdroid-src" -type f -name gradlew -printf '%h\\n' -quit)"
+          WRAPPER="$(find "$RUNNER_TEMP/freqdroid-src" -type f -name gradlew -print -quit)"
+          ROOT=""
+          if [ -n "$WRAPPER" ]; then ROOT="$(dirname "$WRAPPER")"; fi
           if [ -z "$ROOT" ]; then
             echo "Gradle wrapper not found. Archive top-level entries:"
             tar -tzf "$RUNNER_TEMP/freqdroid.tar.gz" | head -40
