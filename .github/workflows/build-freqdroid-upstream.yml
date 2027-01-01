@@ -61,12 +61,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK="$FREQDROID_ROOT/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
+          APK="$(find "$FREQDROID_ROOT" -type f -path '*/build/outputs/apk/*/*.apk' -size +0c -print -quit)"
+          if [ -z "$APK" ]; then
+            echo "No non-empty APK found. Gradle APK outputs:"
+            find "$FREQDROID_ROOT" -type f -path '*/build/outputs/apk/*' -print || true
+            exit 1
+          fi
+          echo "Verified APK: $APK"
+          ls -lh "$APK"
           sha256sum "$APK"
       - uses: actions/upload-artifact@v4
         with:
           name: FreqDroid-upstream-debug-${{ github.sha }}
-          path: ${{ runner.temp }}/freqdroid-src/**/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ runner.temp }}/freqdroid-src/**/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
