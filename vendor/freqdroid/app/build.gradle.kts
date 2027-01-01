@@ -23,7 +23,7 @@ android {
     }
 
     // Trade Mohammad owns the APK identity and release configuration.
-    buildConfigField("String", "VERSION_NAME", "\"\${ConfigData.versionName}\"")
+    buildConfigField("String", "VERSION_NAME", "\"${ConfigData.versionName}\"")
     buildConfigField("int", "VERSION_CODE", ConfigData.versionCode.toString())
 
     compileOptions {
