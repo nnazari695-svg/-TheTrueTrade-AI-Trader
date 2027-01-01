@@ -7,7 +7,7 @@ Reuse the existing FreqDroid mobile UI as the presentation layer; do not redesig
 
 ## Important upstream facts
 - FreqDroid is a remote mobile client. It does not run a trading engine on the phone.
-- FreqDroid's upstream source is published at https://git.codeskraps.com/codeskraps/FreqDroid and its public listing identifies the project as MIT licensed.
+- FreqDroid's upstream source is published at https://codeskraps.com/projects/freqdroid/ (source archive: https://codeskraps.com/projects/freqdroid/freqdroid.tar.gz) and its public listing identifies the project as MIT licensed.
 - Freqtrade is a Python trading engine with a REST API, dry-run, backtesting, and FreqAI machine-learning facilities.
 - Freqtrade's documented exchange list does not list Nobitex as a supported exchange. Nobitex therefore requires a separately implemented and tested adapter; do not assume CCXT compatibility without verification.
 
@@ -35,4 +35,7 @@ Reuse the existing FreqDroid mobile UI as the presentation layer; do not redesig
 - M5: integrate product branding/settings and produce a test APK.
 
 ## Current status
-The integration branch has been created. Upstream source has not yet been imported because the advertised FreqDroid source host is not accessible through the currently connected GitHub integration. No APK or successful build is claimed at this stage.
+- Verified that the official source browser exposes raw source files and a 19.9 MB source archive; the upstream license file identifies MIT licensing.
+- Added `.github/workflows/build-freqdroid-upstream.yml`. It downloads the official archive at CI time, uses JDK 21 and the upstream Gradle wrapper, builds `:app:assembleDebug`, verifies the APK, and uploads it as a separate artifact.
+- This is a reproducible upstream build-verification path, not yet a source import or a merged Trade Mohammad app. The existing app and workflow remain unchanged.
+- Next: run the upstream workflow; if it succeeds, use its build result as the baseline for branding and integration work. Freqtrade engine, Nobitex market-data adapter, AI strategy, and risk layer remain separate milestones.
