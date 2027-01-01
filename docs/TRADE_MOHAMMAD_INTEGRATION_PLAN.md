@@ -107,3 +107,17 @@ Proposed flow:
 7. Combined APK installs and launches on Android API 26+; smoke tests cover process restart and notification permission behavior.
 
 The combined app has not yet passed these gates. The design above is the chosen extraction path, not a claim that the conversion is already implemented.
+
+
+## Embedded Android integration implementation (2027-01-02)
+
+An isolated first-pass integration has now been committed on `freqdroid-embed-experiment`:
+
+- Root settings include FreqDroid's Android-required modules and its convention-plugin build as an included build; web, desktop and iOS-only app shells are not included.
+- The upstream version catalog and its `ConfigData` / `CrashReportingIds` Gradle build constants are made available to the combined root.
+- The FreqDroid `:app` module is converted to an Android library, retaining its dashboard, bot, trade, backtest, local storage, remote API, notifications and analytics dependencies.
+- FreqDroid's launcher intent-filter and Application declaration were removed from the library manifest. Its main screen is now an internal Activity; its background components and widget declarations remain library contributions.
+- The host application declares `FreqDroidApp` as the single Application class, and the Trade Mohammad header now contains an in-app FreqDroid entry point.
+- The host app remains the sole launcher and retains its package/application ID.
+
+Important qualification: this is an integration build candidate, not yet a verified combined APK. CI must confirm Gradle configuration, KMP module compilation, manifest merging, and APK assembly. The upstream Firebase configuration is registered for the upstream package name; push-relay FCM registration must be treated as unavailable until a valid Firebase client is configured for the host package. No real exchange execution is enabled.
