@@ -56,3 +56,28 @@ Reuse the existing FreqDroid mobile UI as the presentation layer; do not redesig
 5. Only after the combined APK passes, connect the FreqDroid client to a test Freqtrade API. Keep all trading dry-run/demo.
 
 Do not label the source import or the separate upstream APK as a merged app. The combined APK does not yet exist.
+
+
+## Integration spike — deeper build and manifest audit (2027-01-02)
+
+The isolated branch `freqdroid-embed-experiment` is based on the integration branch; no changes are being made to `main`.
+
+Additional verified blockers before a combined build:
+
+- FreqDroid's Android app module applies `com.android.application` and the Google Services plugin. It sets its own `applicationId`, app version, debug suffix, Compose BuildConfig, signing configuration, and Firebase configuration. It cannot be consumed as a library unchanged.
+- Its manifest declares `com.codeskraps.freqdroid.di.FreqDroidApp` as the Application class and its own exported launcher Activity. It also contributes notification services, receivers, widget components, and permissions. The host app must own the sole launcher and Application lifecycle; FreqDroid's startup must be refactored into an explicit initializer before this can be safely embedded.
+- The FreqDroid Application initializer starts a global Koin container and eagerly creates sync, notification, widget, lock, and analytics services. Simply calling it from Trade Mohammad would cause lifecycle and dependency ownership conflicts; it needs a controlled startup boundary and configuration for optional services.
+- FreqDroid app depends on its full set of domain, feature, and core modules, not just one screen. The feature modules are Kotlin Multiplatform modules using the newer Android KMP library plugin. The root project would need the upstream version catalog and convention-plugin build logic, compatible plugin management, and upstream Maven repository configuration.
+- The upstream catalog currently specifies AGP 9.5.3, Kotlin 2.5.0, Compose Multiplatform 1.13.0, Android compile SDK 37.2, and Gradle 9.9.4. The FreqDroid root settings also use a custom Maven repository at `git.codeskraps.com`; the current host settings do not include it and enforce `FAIL_ON_PROJECT_REPOS`.
+- The upstream app applies Google Services and references Firebase Messaging. The combined build must either configure a valid Firebase project for the merged package or isolate/remove the optional FCM integration; copying its manifest metadata alone is insufficient.
+- The FreqDroid application package and Trade Mohammad package differ. The host must preserve one application ID and handle any hard-coded app resources, BuildConfig values, deep links, widget intents, and PendingIntent identities deliberately.
+
+### Safe decision from this spike
+
+Do not perform a blind Gradle upgrade or change the upstream app plugin in place. That would risk breaking the known-good standalone APK and still would not resolve the two Application/DI lifecycles. The correct next implementation unit is an extraction/refactor of FreqDroid's startup and Android app shell, with the upstream source retained intact as a reference. After that, wire only the required feature modules into the host and compile incrementally.
+
+### Current deliverables and limits
+
+- The previously built Trade Mohammad APK remains a standalone demo-market app and does not contain FreqDroid.
+- The separately built upstream FreqDroid APK remains a standalone FreqDroid client and does not contain Trade Mohammad.
+- No combined APK is available until the app-shell and startup refactor passes CI.
