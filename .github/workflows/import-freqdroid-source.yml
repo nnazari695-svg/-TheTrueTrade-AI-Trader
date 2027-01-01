@@ -1,0 +1,100 @@
+name: Import and verify FreqDroid source
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "freqdroid-trade-mohammad"
+    paths:
+      - ".github/workflows/import-freqdroid-source.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-freqdroid-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  import-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download and inspect official source
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://codeskraps.com/projects/freqdroid/freqdroid.tar.gz" \
+            --output "$RUNNER_TEMP/freqdroid.tar.gz"
+          mkdir -p "$RUNNER_TEMP/freqdroid-src"
+          tar -xzf "$RUNNER_TEMP/freqdroid.tar.gz" -C "$RUNNER_TEMP/freqdroid-src"
+          WRAPPER="$(find "$RUNNER_TEMP/freqdroid-src" -type f -name gradlew -print -quit)"
+          test -n "$WRAPPER"
+          ROOT="$(dirname "$WRAPPER")"
+          chmod +x "$ROOT/gradlew"
+          LICENSE="$(find "$ROOT" -maxdepth 2 -type f \( -iname 'license' -o -iname 'license.*' -o -iname 'copying*' \) -print -quit)"
+          if [ -z "$LICENSE" ]; then
+            echo "No license file found in upstream source; refusing to vendor."
+            exit 1
+          fi
+          echo "FREQDROID_ROOT=$ROOT" >> "$GITHUB_ENV"
+          echo "Verified source root: $ROOT"
+          echo "License file: $LICENSE"
+          du -sh "$ROOT"
+
+      - name: Build official FreqDroid Android app
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$FREQDROID_ROOT"
+          ./gradlew --no-daemon :app:assembleDebug
+
+      - name: Verify APK output
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find "$FREQDROID_ROOT" -type f -path '*/build/outputs/apk/*/*.apk' -size +0c -print -quit)"
+          test -n "$APK"
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          ls -lh "$APK"
+          sha256sum "$APK"
+
+      - name: Vendor upstream source without build caches
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vendor/freqdroid
+          rsync -a --delete \
+            --exclude '.git/' --exclude '.gradle/' --exclude '**/build/' \
+            "$FREQDROID_ROOT/" vendor/freqdroid/
+          test -s vendor/freqdroid/LICENSE -o -s vendor/freqdroid/LICENSE.md -o -s vendor/freqdroid/LICENSE.txt -o -n "$(find vendor/freqdroid -maxdepth 2 -type f -iname 'license*' -print -quit)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor/freqdroid
+          if ! git diff --cached --quiet; then
+            git commit -m "Vendor verified FreqDroid upstream source"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "Vendored source is already up to date."
+          fi
+
+      - name: Upload verified FreqDroid APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreqDroid-upstream-debug-${{ github.sha }}
+          path: ${{ env.APK }}
+          if-no-files-found: error
+          retention-days: 14
