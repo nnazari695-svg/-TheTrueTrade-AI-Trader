@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <application
+        android:name="com.codeskraps.freqdroid.di.FreqDroidApp"
         android:allowBackup="false"
         android:label="Trade Mohammad"
         android:theme="@android:style/Theme.Material.NoActionBar"
