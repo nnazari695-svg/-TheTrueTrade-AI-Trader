@@ -1,5 +1,7 @@
 pluginManagement {
-    includeBuild("vendor/freqdroid/buildSrc")
+    includeBuild("vendor/freqdroid/buildSrc") {
+        name = "freqdroid-build-logic"
+    }
     repositories {
         google()
         mavenCentral()
