@@ -9,7 +9,7 @@
         android:allowBackup="false"
         android:label="Trade Mohammad"
         android:theme="@android:style/Theme.Material.NoActionBar"
-        android:usesCleartextTraffic="false">
+        android:networkSecurityConfig="@xml/network_security_config">
         <service android:name=".MarketMonitorService" android:exported="false" android:foregroundServiceType="dataSync" />
         <activity
             android:name=".MainActivity"
