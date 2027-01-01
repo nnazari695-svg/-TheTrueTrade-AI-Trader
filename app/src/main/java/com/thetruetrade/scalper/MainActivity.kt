@@ -329,6 +329,11 @@ private fun TradeMohammadApp(){
                     Text("DEMO MODE",color=Gold,fontSize=10.sp,fontWeight=FontWeight.Bold)
                     Text(markets.firstOrNull{it.symbol==selected}?.let{formatPrice(it.price)}?:"—",color=White,fontWeight=FontWeight.Bold)
                 }
+                TextButton(onClick={
+                    context.startActivity(Intent(context, com.codeskraps.freqdroid.MainActivity::class.java))
+                }) {
+                    Text("FreqDroid",color=Gold,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                }
             }
             when(tab){
                 0->ChartScreen(markets,selected,{selected=it;signal=null;candles=emptyList()},timeframe,{timeframe=it;candles=emptyList()},candles,signal,position,balance,autoDemo,{autoDemo=it},risk,marketFresh,{capitalUsdt->
