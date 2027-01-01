@@ -22,12 +22,13 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
 
-      - name: Download official FreqDroid source archive
+      - name: Download and locate official FreqDroid source
+        shell: bash
         run: |
           set -euo pipefail
           curl --fail --location --retry 3 --retry-delay 2 \
@@ -36,24 +37,34 @@ jobs:
           test -s "$RUNNER_TEMP/freqdroid.tar.gz"
           mkdir -p "$RUNNER_TEMP/freqdroid-src"
           tar -xzf "$RUNNER_TEMP/freqdroid.tar.gz" -C "$RUNNER_TEMP/freqdroid-src"
-          test -x "$RUNNER_TEMP/freqdroid-src/gradlew"
-          echo "SOURCE_ARCHIVE_BYTES=$(wc -c < "$RUNNER_TEMP/freqdroid.tar.gz")"
+          ROOT="$(find "$RUNNER_TEMP/freqdroid-src" -type f -name gradlew -printf '%h\\n' -quit)"
+          if [ -z "$ROOT" ]; then
+            echo "Gradle wrapper not found. Archive top-level entries:"
+            tar -tzf "$RUNNER_TEMP/freqdroid.tar.gz" | head -40
+            exit 1
+          fi
+          chmod +x "$ROOT/gradlew"
+          echo "FREQDROID_ROOT=$ROOT" >> "$GITHUB_ENV"
+          echo "Source root: $ROOT"
+          echo "Source archive bytes: $(wc -c < "$RUNNER_TEMP/freqdroid.tar.gz")"
 
       - name: Build upstream Android debug APK
-        working-directory: ${{ runner.temp }}/freqdroid-src
+        shell: bash
         run: |
-          chmod +x ./gradlew
+          set -euo pipefail
+          cd "$FREQDROID_ROOT"
           ./gradlew --no-daemon :app:assembleDebug
 
       - name: Verify and upload upstream APK
+        shell: bash
         run: |
           set -euo pipefail
-          APK="$RUNNER_TEMP/freqdroid-src/app/build/outputs/apk/debug/app-debug.apk"
+          APK="$FREQDROID_ROOT/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           sha256sum "$APK"
       - uses: actions/upload-artifact@v4
         with:
           name: FreqDroid-upstream-debug-${{ github.sha }}
-          path: ${{ runner.temp }}/freqdroid-src/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ runner.temp }}/freqdroid-src/**/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
